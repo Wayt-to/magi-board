@@ -986,19 +986,20 @@ button {
 }
 
 .topo-body {
-  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
+  flex-direction: column;
 }
 
+/* a strip under the map: nothing sits on top of the scrolling map */
 .agent-card {
-  position: absolute;
-  z-index: 5;
-  left: 12px;
-  bottom: 12px;
-  max-width: 320px;
-  pointer-events: none; /* a label over the map: clicks reach the nodes under it */
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0 12px 8px;
+  min-width: 0;
   padding: 10px 12px;
   background: rgba(8, 5, 3, 0.94);
   border: 1px solid var(--line-hi);
@@ -2477,4 +2478,17 @@ button.ap-opt:hover:not(:disabled) {
 
 .graph-wrap {
   overflow: hidden;
+}
+
+.agent-card .ac-name {
+  flex: none;
+  font-size: 18px;
+}
+
+.agent-card .ac-desc {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

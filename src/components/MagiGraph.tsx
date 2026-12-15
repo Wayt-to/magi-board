@@ -196,9 +196,29 @@ export function MagiGraph({ agents, selected, showComplete, onSelect, onOpen }: 
     const el = box.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return // plain wheel scrolls; pinch / ⌘-wheel zooms
       e.preventDefault()
-      setZoom((v) => Math.max(0.25, Math.min(2, v * Math.exp(-e.deltaY * 0.01))))
+      if (e.ctrlKey || e.metaKey) {
+        // pinch / ⌘-wheel zooms
+        setZoom((v) => Math.max(0.25, Math.min(2, v * Math.exp(-e.deltaY * 0.01))))
+        return
+      }
+      // scroll by hand: WebKit can route trackpad scrolling to the wrong layer over SVG + overlays
+      const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1
+      const dx = e.deltaX * k
+      const dy = e.deltaY * k
+      const inner = (e.target as Element | null)?.closest?.('.n-box') as HTMLElement | null
+      if (inner && dy !== 0) {
+        const room = dy > 0 ? inner.scrollHeight - inner.clientHeight - inner.scrollTop : inner.scrollTop
+        if (room > 0.5) {
+          const step = dy > 0 ? Math.min(dy, room) : Math.max(dy, -room)
+          inner.scrollTop += step
+          el.scrollLeft += dx
+          el.scrollTop += dy - step // what the box could not take goes to the map
+          return
+        }
+      }
+      el.scrollLeft += dx
+      el.scrollTop += dy
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
