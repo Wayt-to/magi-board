@@ -68,6 +68,8 @@ export interface Agent {
   tokens: Tokens
   context: number
   last_tool: string | null
+  /** the last tool call's main argument: a command, a file, a pattern … */
+  last_detail: string | null
   last_prompt: string | null
   path: string
   thinking: boolean

@@ -14,6 +14,32 @@ export function nameAgents(agents: Agent[]): NamedAgent[] {
   return [...main, ...subs].map((a, i) => ({ ...a, name: magiName(i), index: i + 1 }))
 }
 
+/** One line, at most n characters, ending in … when cut. */
+function clip(t: string, n: number): string {
+  const one = t.replace(/\s+/g, ' ').trim()
+  return one.length > n ? one.slice(0, Math.max(1, n - 1)) + '…' : one
+}
+
+/** What the agent was asked to do: its task, or for MELCHIOR the user's last request. */
+export function taskOf(a: NamedAgent): string {
+  const t = a.main ? (a.last_prompt ?? a.description) : (a.description ?? a.last_prompt)
+  return (t ?? '').replace(/<[^>]+>/g, ' ').trim()
+}
+
+/** What it is doing now, or did last. */
+export function activityOf(a: NamedAgent): { text: string; live: boolean } | null {
+  if (a.state === 'waiting') return { text: '要承認 · onay bekliyor', live: true }
+  if (a.state === 'active' && a.thinking) return { text: '◇ düşünüyor…', live: true }
+  if (!a.last_tool) return a.state === 'active' ? { text: '▸ çalışıyor…', live: true } : null
+  if (a.last_tool === 'SubagentHandback') return { text: '✓ rapor teslim edildi', live: false }
+  const what = a.last_detail ? `${a.last_tool} · ${a.last_detail}` : a.last_tool
+  if (a.state === 'active') {
+    const quiet = !a.main && a.quiet_ms > 60_000 ? ` · ${Math.round(a.quiet_ms / 60_000)}dk sessiz` : ''
+    return { text: `▸ ${what}${quiet}`, live: true }
+  }
+  return { text: `son: ${what}`, live: false }
+}
+
 function clipType(t: string, n: number): string {
   const u = t.toUpperCase().replace('GENERAL-PURPOSE', 'GENERAL')
   return u.length > n ? u.slice(0, Math.max(3, n - 1)) + '…' : u
@@ -69,7 +95,7 @@ export function MagiGraph({ agents, selected, showComplete, onSelect, onOpen }: 
 
     // the classic MAGI triangle while there are at most two subagents
     if (subs.length <= 2 && subs.every((s) => s.depth <= 1)) {
-      const r = Math.min(w / 6.4, h / 4.4, 100)
+      const r = Math.min(w / 6.4, h / 5, 100) // leaves room for the labels under the bottom pair
       const dx = Math.min(w / 2 - r - 8, r * 2.5)
       const top = cy - r * 1.05
       const bottom = cy + r * 1.05
@@ -118,6 +144,12 @@ export function MagiGraph({ agents, selected, showComplete, onSelect, onOpen }: 
 
   const main = visible.find((a) => a.main)
   const idSet = new Set(visible.map((a) => a.id))
+  // label width under each node, from how much room its neighbours leave
+  const ringN = visible.filter((a) => !a.main).length
+  const labelPx = (p: Pos, isMain: boolean) =>
+    layout.triad ? p.r * 2.5 : isMain ? 230 : ringN <= 8 ? 190 : ringN <= 14 ? 140 : 120
+  const showLabel = (a: NamedAgent) =>
+    a.main || ringN <= 14 || a.state === 'active' || a.state === 'waiting' || selected === a.id
 
   return (
     <div className="graph" ref={box}>
@@ -232,11 +264,27 @@ export function MagiGraph({ agents, selected, showComplete, onSelect, onOpen }: 
                   {shortModel(a.model)}
                 </text>
               )}
-              {!a.main && a.state === 'active' && a.quiet_ms > 60_000 && (
-                <text x={p.x} y={p.y + p.r + 14} className="n-quiet">
-                  uzun iş · {Math.round(a.quiet_ms / 60_000)}dk sessiz
-                </text>
-              )}
+              {showLabel(a) &&
+                (() => {
+                  const chars = Math.floor(labelPx(p, a.main) / 6.2)
+                  const task = taskOf(a)
+                  const act = activityOf(a)
+                  const y0 = p.y + p.r + 15
+                  return (
+                    <g className="n-label">
+                      {task && (
+                        <text x={p.x} y={y0} className="n-task">
+                          {clip(task, chars)}
+                        </text>
+                      )}
+                      {act && (
+                        <text x={p.x} y={y0 + (task ? 14 : 0)} className={`n-act ${act.live ? 'live' : ''}`}>
+                          {clip(act.text, chars)}
+                        </text>
+                      )}
+                    </g>
+                  )
+                })()}
             </g>
           )
         })}

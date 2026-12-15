@@ -106,6 +106,24 @@ pub struct Pending {
     pub since: Option<i64>,
 }
 
+/// A one-line, short form of a tool's main argument, for node labels.
+fn short_arg(input: &serde_json::Value) -> String {
+    let raw = tool_arg(input);
+    let line = raw.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
+    // file paths: keep the last two parts
+    let line = if line.starts_with('/') && !line.contains(' ') {
+        let parts: Vec<&str> = line.rsplit('/').take(2).collect();
+        parts.into_iter().rev().collect::<Vec<_>>().join("/")
+    } else {
+        line.to_string()
+    };
+    let mut out: String = line.chars().take(90).collect();
+    if line.chars().count() > 90 {
+        out.push('…');
+    }
+    out
+}
+
 fn tool_arg(input: &serde_json::Value) -> String {
     for k in ["command", "file_path", "pattern", "url", "query", "description", "prompt", "path"] {
         if let Some(s) = input.get(k).and_then(|v| v.as_str()) {
@@ -193,6 +211,8 @@ struct FileAgg {
     agent_calls: HashSet<String>,
     recent: Vec<Turn>,
     last_tool: Option<String>,
+    /// what the last tool call worked on: a command, a file, a pattern …
+    last_detail: Option<String>,
     /// unresolved tool calls, oldest first
     pending: Vec<Pending>,
     /// the last assistant record was a thinking block (no text / tool after it yet)
@@ -336,6 +356,7 @@ impl FileAgg {
                             }
                             if let Some(name) = &b.name {
                                 self.last_tool = Some(name.clone());
+                                self.last_detail = b.input.as_ref().map(short_arg).filter(|d| !d.is_empty());
                                 if name == "Agent" || name == "Task" {
                                     if let Some(id) = &b.id {
                                         self.agent_calls.insert(id.clone());
@@ -677,6 +698,7 @@ pub struct Agent {
     pub tokens: Tokens,
     pub context: u64,
     pub last_tool: Option<String>,
+    pub last_detail: Option<String>,
     pub last_prompt: Option<String>,
     pub path: String,
     pub pending: Option<Pending>,
@@ -814,6 +836,7 @@ impl Store {
             tokens: main.tokens,
             context: main.context,
             last_tool: main.last_tool.clone(),
+            last_detail: main.last_detail.clone(),
             last_prompt: main.last_prompt.clone(),
             path: session_path.to_string(),
             pending: main.pending.last().cloned(),
@@ -868,6 +891,7 @@ impl Store {
                 tokens: a.tokens,
                 context: a.context,
                 last_tool: a.last_tool.clone(),
+                last_detail: a.last_detail.clone(),
                 last_prompt: a.first_prompt.clone(),
                 path: p.to_string_lossy().into_owned(),
                 pending: if state == "active" { a.pending.last().cloned() } else { None },
@@ -1017,4 +1041,5 @@ mod state_check {
         println!("{counts:?}");
     }
 }
+
 

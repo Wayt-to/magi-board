@@ -232,7 +232,10 @@ export default function App() {
                 <dt>TUR</dt>
                 <dd>{agent.turns}</dd>
                 <dt>SON ARAÇ</dt>
-                <dd>{agent.last_tool ?? '—'}</dd>
+                <dd className="wrap">
+                  {agent.last_tool ?? '—'}
+                  {agent.last_detail ? ` · ${agent.last_detail}` : ''}
+                </dd>
                 <dt>SON İŞLEM</dt>
                 <dd>{relTime(agent.last_activity, now)} önce</dd>
                 {agent.state === 'active' && agent.quiet_ms > 60_000 && (
