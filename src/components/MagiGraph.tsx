@@ -220,7 +220,9 @@ export function MagiGraph({ agents, selected, showComplete, onSelect, onOpen }: 
   return (
     <div className="graph-wrap">
     <div className="graph" ref={box}>
-      <svg width={layout.w * z} height={layout.h * z} viewBox={`0 0 ${layout.w} ${layout.h}`} className="graph-svg">
+      <div className="graph-canvas" style={{ width: layout.w * z, height: layout.h * z }}>
+      <div className="graph-inner" style={{ width: layout.w, height: layout.h, transform: `scale(${z})` }}>
+      <svg width={layout.w} height={layout.h} className="graph-svg">
         <defs>
           <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="6" result="b" />
@@ -321,32 +323,39 @@ export function MagiGraph({ agents, selected, showComplete, onSelect, onOpen }: 
                   {shortModel(a.model)}
                 </text>
               )}
-              {(() => {
-                const w = layout.boxW.get(a.id) ?? 240
-                const act = activityOf(a)
-                const prompt = a.last_prompt
-                const title = a.main ? null : a.description
-                return (
-                  <foreignObject x={p.x - w / 2} y={p.y + p.r + GAP} width={w} height={layout.boxH.get(a.id) ?? 170} className="n-fo">
-                    <div className={`n-box s-${a.state}`} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-                      {act && <div className={`nb-act ${act.live ? 'live' : ''}`}>{act.text}</div>}
-                      {title && <div className="nb-title">{title}</div>}
-                      {prompt ? (
-                        <div className="nb-prompt">
-                          {a.main && <span className="nb-tag">SON İSTEK</span>}
-                          {prompt}
-                        </div>
-                      ) : (
-                        !title && <div className="nb-prompt dim">{a.description ?? '—'}</div>
-                      )}
-                    </div>
-                  </foreignObject>
-                )
-              })()}
             </g>
           )
         })}
       </svg>
+      {/* label boxes: plain HTML over the SVG (WebKit scrolls and hit-tests foreignObject badly) */}
+      {visible.map((a) => {
+        const p = layout.pos.get(a.id)
+        if (!p) return null
+        const w = layout.boxW.get(a.id) ?? 240
+        const act = activityOf(a)
+        const prompt = a.last_prompt
+        const title = a.main ? null : a.description
+        return (
+          <div
+            key={`box-${a.id}`}
+            className={`n-box s-${a.state}`}
+            style={{ left: p.x - w / 2, top: p.y + p.r + GAP, width: w, maxHeight: layout.boxH.get(a.id) ?? 170 }}
+          >
+            {act && <div className={`nb-act ${act.live ? 'live' : ''}`}>{act.text}</div>}
+            {title && <div className="nb-title">{title}</div>}
+            {prompt ? (
+              <div className="nb-prompt">
+                {a.main && <span className="nb-tag">SON İSTEK</span>}
+                {prompt}
+              </div>
+            ) : (
+              !title && <div className="nb-prompt dim">{a.description ?? '—'}</div>
+            )}
+          </div>
+        )
+      })}
+      </div>
+      </div>
     </div>
       <div className="zoom-bar" onDoubleClick={(e) => e.stopPropagation()}>
         <button onClick={() => setZoom((v) => Math.max(0.25, v / 1.2))} title="Uzaklaş (⌘ + tekerlek / sıkıştır)">

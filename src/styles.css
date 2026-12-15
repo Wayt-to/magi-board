@@ -743,6 +743,17 @@ button {
   overflow: auto;
 }
 
+.graph-canvas {
+  position: relative;
+}
+
+.graph-inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
 .graph-svg {
   position: absolute;
   top: 0;
@@ -2332,16 +2343,12 @@ button.ap-opt:hover:not(:disabled) {
 
 /* ── node label boxes: the whole prompt ───────────────────────────────────────────────────────── */
 
-.n-fo {
-  overflow: visible;
-  pointer-events: none;
-}
-
 .n-box {
-  pointer-events: auto;
+  position: absolute;
+  z-index: 2;
   box-sizing: border-box;
-  max-height: 100%;
   overflow-y: auto;
+  overscroll-behavior: auto; /* at the end of a box the wheel goes on to the map */
   padding: 6px 9px 7px;
   background: rgba(8, 5, 2, 0.88);
   border: 1px solid var(--line);
@@ -2458,4 +2465,16 @@ button.ap-opt:hover:not(:disabled) {
 
 .agent-card .ac-desc {
   margin: 4px 0 0;
+}
+
+/* the map scrolls inside its panel: its canvas must never widen the grid column */
+.topo,
+.topo-body,
+.graph-wrap,
+.graph {
+  min-width: 0;
+}
+
+.graph-wrap {
+  overflow: hidden;
 }
