@@ -75,9 +75,14 @@ struct Launch {
 }
 
 #[tauri::command]
-fn start_iterm(launch: Launch) -> Result<(), String> {
+async fn start_iterm(launch: Launch) -> Result<(), String> {
     let cmd = claude_command(launch.resume.as_deref(), launch.model.as_deref(), launch.fork, launch.handoff)?;
-    term::open_iterm(&cmd, launch.cwd.as_deref())
+    if let Some(d) = launch.cwd.as_deref() {
+        if !std::path::Path::new(d).is_dir() {
+            return Err(format!("Oturumun klasörü artık yok: {d}"));
+        }
+    }
+    blocking(move || term::open_iterm(&cmd, launch.cwd.as_deref())).await?
 }
 
 #[tauri::command]
@@ -150,6 +155,11 @@ fn cancel_close(closing: State<'_, Arc<handoff::Closing>>, sid: String) -> bool 
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // `open -a "MAGI Board" --args --selftest`: check the iTerm permission as the app itself
+    if std::env::args().any(|a| a == "--selftest") {
+        term::log_error(&format!("selftest {}", term::selftest()));
+        return;
+    }
     tauri::Builder::default()
         // our own menu: the default one closes the window on ⌘W, which the console uses for tabs
         .menu(|app| {

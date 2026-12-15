@@ -8,7 +8,38 @@ fn osascript(script: &str) -> Result<String, String> {
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     } else {
-        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        log_error(&err);
+        if err.contains("-1743") || err.contains("-1744") || err.contains("Not authorized") {
+            open_automation_settings();
+            return Err("MAGI Board'un iTerm'i kontrol etme izni yok. Açılan Sistem Ayarları › Gizlilik ve Güvenlik › Otomasyon bölümünde MAGI Board altındaki iTerm'i aç, sonra tekrar dene.".into());
+        }
+        Err(err)
+    }
+}
+
+fn open_automation_settings() {
+    let _ = Command::new("open").arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Automation").spawn();
+}
+
+/// ~/Library/Logs/MAGI Board/magi.log: AppleScript failures, for diagnosing launches.
+pub fn log_error(msg: &str) {
+    use std::io::Write;
+    let Some(home) = std::env::var_os("HOME") else { return };
+    let dir = std::path::Path::new(&home).join("Library/Logs/MAGI Board");
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("magi.log")) {
+        let _ = writeln!(f, "{} {}", chrono::Local::now().format("%Y-%m-%d %H:%M:%S"), msg.replace('\n', " "));
+    }
+}
+
+/// Can this process drive iTerm2? Used by `--selftest` and the first launch check.
+pub fn selftest() -> String {
+    match osascript(r#"tell application "iTerm2" to return (count of windows) as text"#) {
+        Ok(n) => format!("OK iTerm2 windows={n}"),
+        Err(e) => format!("FAIL {e}"),
     }
 }
 
