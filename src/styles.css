@@ -9,6 +9,7 @@
   --amber: #d9831f;
   --orange-dim: #7a4510;
   --red: #ff2e2e;
+  --yellow: #ffd23f;
   --green: #4dff88;
   --cyan: #6edcff;
   --grey: #6b5a4a;
@@ -241,6 +242,15 @@ button {
   color: var(--red);
 }
 
+.v-warn {
+  border-color: var(--yellow);
+  background: rgba(255, 210, 63, 0.1);
+}
+
+.v-warn .vote-jp {
+  color: var(--yellow);
+}
+
 .v-none .vote-jp {
   color: var(--grey);
 }
@@ -266,6 +276,10 @@ button {
 
 .verdict.no {
   color: var(--red);
+}
+
+.verdict.warn {
+  color: var(--yellow);
 }
 
 .counters {
