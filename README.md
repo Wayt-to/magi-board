@@ -12,6 +12,8 @@ Tauri 2 (Rust) + React 19 + TypeScript ile yazıldı. Hiçbir sunucuya bağlanma
   - Alt ajan durumu gerçek bitiş işaretlerinden okunur; uzun süren araç çağrılarında ajan yanlışlıkla boşta görünmez ("uzun iş · N dk sessiz").
 - **iTerm2 entegrasyonu:** Node'a ya da oturuma **çift tıkla**: canlıysa iTerm'deki sekmesine geçer, kapalıysa `claude --resume` ile yeni bir iTerm penceresinde açılır. **AYARLI…** ile model seçerek ya da `--fork-session` ile kopya olarak başlatılabilir.
 - **Onay paneli:** Bir oturum seçim ya da izin beklediğinde (AskUserQuestion, Bash izni …) ekranın ortasında kırmızı bir panel açılır. Soru iTerm ekranından okunur, seçtiğin cevap oturuma tuş olarak gönderilir; "Type something" gibi serbest metin seçenekleri de desteklenir.
+- **Devir notlu kapanış (終了手順):** Canlı bir oturumda **⏻ KAPAT** → Claude'a `[KAPANIŞ]` mesajı gider, devir notunu `<proje>/.ajan-ortami/DEVIR.md` sonuna yazar (Yapılanlar · Değişen dosyalar · Yarım kalanlar · Sıradaki) ve `DEVIR-TAMAM` satırıyla bitirir; uygulama bunu görünce `/exit` gönderir ve sürecin kapandığını doğrular. İlerleme sağ altta görünür, iptal edilebilir. Oturum boştayken **NOTSUZ KAPAT** da var. `.ajan-ortami/` git deposunda `.git/info/exclude`'a eklenir.
+- **Devir notundan devam:** Projede devir notu varsa başlatma penceresinde "Devir notundan yeni oturum" seçeneği çıkar: yeni bir konuşma açılır ve Claude son notu okuyup kaldığı yerden devam eder.
 - **Kullanım paneli (活動限界):** 5 saatlik ve 7 günlük limit yüzdeleri ve sıfırlanma süreleri; 5 saat / bugün / 7 gün token dökümü (girdi, çıktı, cache), model dağılımı, son 24 saat grafiği.
 - **MAGI oylaması:** Üst barda MELCHIOR (5 saatlik limit), BALTHASAR (7 günlük limit) ve CASPER (onay bekleyen oturum yok) oyları ile 可決 / 否決 kararı.
 
@@ -110,12 +112,15 @@ src/                      React arayüzü
     MagiGraph.tsx         ajan topolojisi (SVG)
     UsagePanel.tsx        limitler ve token kullanımı
     ApprovalPanel.tsx     onay / soru paneli
-    LaunchDialog.tsx      model ve klasör seçerek başlatma
+    LaunchDialog.tsx      model ve klasör seçerek / devir notundan başlatma
+    CloseDialog.tsx       kapanış onayı
+    ClosingTray.tsx       kapanış ilerlemesi ve yazılan devir notu
   screen.ts               iTerm ekranından soru ve seçenekleri ayrıştırma
   magi.ts                 isimlendirme, durumlar, biçimlendirme
 src-tauri/src/
   claude.rs               ~/.claude verilerini okuyan katman
   term.rs                 iTerm2 / Terminal.app AppleScript köprüsü
+  handoff.rs              devir notu yazdırıp oturumu kapatma
   lib.rs                  Tauri komutları
 ```
 

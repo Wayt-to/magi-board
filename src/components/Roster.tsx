@@ -10,6 +10,8 @@ interface Props {
   onStart: (s: Session) => void
   onITerm: (s: Session) => void
   onFocus: (s: Session) => void
+  onClose: (s: Session) => void
+  closing: Set<string>
   onNew: () => void
 }
 
@@ -21,7 +23,7 @@ export function sessionState(s: Session): { cls: string; jp: string; en: string 
   return { cls: 'idle', jp: '待機', en: 'IDLE' }
 }
 
-export function Roster({ sessions, selected, now, onSelect, onStart, onITerm, onFocus, onNew }: Props) {
+export function Roster({ sessions, selected, now, onSelect, onStart, onITerm, onFocus, onClose, closing, onNew }: Props) {
   const [filter, setFilter] = useState<'live' | 'all'>('all')
   const [q, setQ] = useState('')
   const live = sessions.filter((s) => s.live)
@@ -106,6 +108,14 @@ export function Roster({ sessions, selected, now, onSelect, onStart, onITerm, on
                       <>
                         <button className="btn" onClick={() => onFocus(s)} disabled={!s.live.tty}>
                           ◎ iTERM'E GİT
+                        </button>
+                        <button
+                          className="btn ghost danger"
+                          onClick={() => onClose(s)}
+                          disabled={!s.live.tty || closing.has(s.id)}
+                          title="Devir notu yazdır ve oturumu kapat"
+                        >
+                          {closing.has(s.id) ? 'KAPANIYOR…' : '⏻ KAPAT'}
                         </button>
                       </>
                     ) : (

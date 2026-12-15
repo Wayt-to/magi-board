@@ -5,6 +5,10 @@ import { Roster, sessionState } from './components/Roster'
 import { MagiGraph, nameAgents } from './components/MagiGraph'
 import { UsagePanel } from './components/UsagePanel'
 import { LaunchDialog, type LaunchRequest } from './components/LaunchDialog'
+import { CloseDialog } from './components/CloseDialog'
+import { ClosingTray, type CloseJob } from './components/ClosingTray'
+import { listen } from '@tauri-apps/api/event'
+import type { CloseProgress } from './api'
 import { ApprovalPanel } from './components/ApprovalPanel'
 import { STATE, fmtTokens, relTime, shortModel, shortPath, totalTokens } from './magi'
 
@@ -29,6 +33,8 @@ export default function App() {
   const [now, setNow] = useState(Date.now())
   const [booted, setBooted] = useState(false)
   const [approvalId, setApprovalId] = useState<string | null>(null)
+  const [closeAsk, setCloseAsk] = useState<Session | null>(null)
+  const [jobs, setJobs] = useState<CloseJob[]>([])
   const seenWaits = useRef(new Set<string>())
 
   const say = useCallback((msg: string, bad = false) => {
@@ -108,6 +114,40 @@ export default function App() {
     }
   }
 
+  useEffect(() => {
+    const un = listen<CloseProgress>('close-progress', (e) => {
+      const p = e.payload
+      setJobs((js) => js.map((j) => (j.sid === p.sid ? { ...j, ...p, note: p.note ?? j.note, file: p.file ?? j.file } : j)))
+    })
+    return () => {
+      un.then((f) => f())
+    }
+  }, [])
+
+  const closeSession = async (s: Session, note: boolean) => {
+    setCloseAsk(null)
+    if (!s.live?.tty || !s.cwd) return say('Oturumun terminali ya da klasörü bulunamadı', true)
+    const job: CloseJob = {
+      sid: s.id,
+      title: s.title,
+      started: Date.now(),
+      phase: 'sent',
+      message: note ? 'Kapanış başlatılıyor…' : '/exit gönderiliyor…',
+      note: null,
+      file: null,
+    }
+    setJobs((js) => [job, ...js.filter((j) => j.sid !== s.id)])
+    try {
+      await api.closeSession({ sid: s.id, pid: s.live.pid, tty: s.live.tty, cwd: s.cwd, title: s.title, note })
+    } catch (e) {
+      setJobs((js) => js.map((j) => (j.sid === s.id ? { ...j, phase: 'error', message: String(e) } : j)))
+    }
+  }
+  const closingIds = useMemo(
+    () => new Set(jobs.filter((j) => !['closed', 'error', 'cancelled'].includes(j.phase)).map((j) => j.sid)),
+    [jobs],
+  )
+
   const doLaunch = async (l: Launch) => {
     setLaunch(null)
     try {
@@ -133,6 +173,8 @@ export default function App() {
           onStart={(s) => setLaunch({ session: s, cwd: s.cwd })}
           onITerm={(s) => void goToTerminal(s)}
           onFocus={(s) => void focus(s)}
+          onClose={(s) => setCloseAsk(s)}
+          closing={closingIds}
           onNew={() => setLaunch({ session: null, cwd: session?.cwd ?? null })}
         />
 
@@ -202,9 +244,18 @@ export default function App() {
               </dl>
               <div className="ac-actions">
                 {session.live ? (
-                  <button className="btn" onClick={() => void focus(session)} disabled={!session.live.tty}>
-                    ◎ iTERM'E GİT
-                  </button>
+                  <>
+                    <button className="btn" onClick={() => void focus(session)} disabled={!session.live.tty}>
+                      ◎ iTERM'E GİT
+                    </button>
+                    <button
+                      className="btn ghost danger"
+                      onClick={() => setCloseAsk(session)}
+                      disabled={!session.live.tty || closingIds.has(session.id)}
+                    >
+                      {closingIds.has(session.id) ? 'KAPANIYOR…' : '⏻ KAPAT'}
+                    </button>
+                  </>
                 ) : (
                   <>
                     <button className="btn primary" onClick={() => void goToTerminal(session)}>
@@ -246,6 +297,15 @@ export default function App() {
           onError={(m) => say(m, true)}
         />
       )}
+      {closeAsk && (
+        <CloseDialog session={closeAsk} onCancel={() => setCloseAsk(null)} onClose={(n) => void closeSession(closeAsk, n)} />
+      )}
+      <ClosingTray
+        jobs={jobs}
+        now={now}
+        onCancel={(sid) => void api.cancelClose(sid)}
+        onDismiss={(sid) => setJobs((js) => js.filter((j) => j.sid !== sid))}
+      />
       {launch && <LaunchDialog req={launch} onCancel={() => setLaunch(null)} onLaunch={(l) => void doLaunch(l)} />}
       {toast && <div className={`toast ${toast.bad ? 'bad' : ''}`}>{toast.msg}</div>}
       {!booted && (

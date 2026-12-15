@@ -1,4 +1,5 @@
 mod claude;
+mod handoff;
 mod term;
 
 use std::sync::Arc;
@@ -38,7 +39,9 @@ fn valid_model(s: &str) -> bool {
 }
 
 /// `claude [--resume <id> [--fork-session]] [--model <m>]`
-fn claude_command(resume: Option<&str>, model: Option<&str>, fork: bool) -> Result<String, String> {
+const HANDOFF_PROMPT: &str = "Bu yeni bir oturum. .ajan-ortami/DEVIR.md dosyasındaki son devir notunu oku, durumu 3-5 satırda özetle ve kaldığın yerden devam et.";
+
+fn claude_command(resume: Option<&str>, model: Option<&str>, fork: bool, handoff: bool) -> Result<String, String> {
     let mut cmd = String::from("claude");
     if let Some(id) = resume {
         if !valid_id(id) {
@@ -55,6 +58,9 @@ fn claude_command(resume: Option<&str>, model: Option<&str>, fork: bool) -> Resu
         }
         cmd.push_str(&format!(" --model {}", term::sh(m)));
     }
+    if handoff && resume.is_none() {
+        cmd.push_str(&format!(" {}", term::sh(HANDOFF_PROMPT)));
+    }
     Ok(cmd)
 }
 
@@ -64,11 +70,13 @@ struct Launch {
     model: Option<String>,
     fork: bool,
     cwd: Option<String>,
+    #[serde(default)]
+    handoff: bool,
 }
 
 #[tauri::command]
 fn start_iterm(launch: Launch) -> Result<(), String> {
-    let cmd = claude_command(launch.resume.as_deref(), launch.model.as_deref(), launch.fork)?;
+    let cmd = claude_command(launch.resume.as_deref(), launch.model.as_deref(), launch.fork, launch.handoff)?;
     term::open_iterm(&cmd, launch.cwd.as_deref())
 }
 
@@ -102,6 +110,42 @@ async fn screen_tail(tty: String) -> Result<Vec<String>, String> {
         return Err("geçersiz tty".into());
     }
     blocking(move || term::screen_tail(&tty, 40)).await?
+}
+
+#[derive(serde::Deserialize)]
+struct CloseReq {
+    sid: String,
+    pid: i32,
+    tty: String,
+    cwd: String,
+    title: String,
+    note: bool,
+}
+
+/// Starts the close in the background; progress comes as `close-progress` events.
+#[tauri::command]
+fn close_session(app: tauri::AppHandle, closing: State<'_, Arc<handoff::Closing>>, req: CloseReq) -> Result<(), String> {
+    if !req.tty.starts_with("/dev/tty") || req.pid <= 0 {
+        return Err("geçersiz oturum".into());
+    }
+    if !std::path::Path::new(&req.cwd).is_dir() {
+        return Err(format!("proje klasörü yok: {}", req.cwd));
+    }
+    let closing = closing.inner().clone();
+    let job = handoff::Job { sid: req.sid, pid: req.pid, tty: req.tty, cwd: req.cwd, title: req.title, note: req.note };
+    std::thread::spawn(move || handoff::run(app, closing, job));
+    Ok(())
+}
+
+/// The newest handoff note of a project, if it has one.
+#[tauri::command]
+fn handoff_note(cwd: String) -> Option<String> {
+    handoff::latest(std::path::Path::new(&cwd))
+}
+
+#[tauri::command]
+fn cancel_close(closing: State<'_, Arc<handoff::Closing>>, sid: String) -> bool {
+    closing.cancel(&sid)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -146,6 +190,7 @@ pub fn run() {
             )?;
             Menu::with_items(app, &[&app_menu, &edit, &window])
         })
+        .manage(Arc::new(handoff::Closing::default()))
         .manage::<Store>(Arc::new(claude::Store::default()))
         .invoke_handler(tauri::generate_handler![
             list_sessions,
@@ -156,6 +201,9 @@ pub fn run() {
             send_tty,
             send_keys,
             screen_tail,
+            close_session,
+            cancel_close,
+            handoff_note,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MAGI Board");

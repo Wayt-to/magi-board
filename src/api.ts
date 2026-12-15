@@ -108,6 +108,16 @@ export interface Launch {
   model: string | null
   fork: boolean
   cwd: string | null
+  /** new conversation that starts from .ajan-ortami/DEVIR.md */
+  handoff?: boolean
+}
+
+export interface CloseProgress {
+  sid: string
+  phase: 'sent' | 'writing' | 'exiting' | 'closed' | 'error' | 'cancelled'
+  message: string
+  note: string | null
+  file: string | null
 }
 
 export const api = {
@@ -115,6 +125,10 @@ export const api = {
   agents: (path: string) => invoke<Agent[]>('session_agents', { path }),
   usage: () => invoke<UsageReport>('usage'),
   startITerm: (launch: Launch) => invoke<void>('start_iterm', { launch }),
+  closeSession: (req: { sid: string; pid: number; tty: string; cwd: string; title: string; note: boolean }) =>
+    invoke<void>('close_session', { req }),
+  cancelClose: (sid: string) => invoke<boolean>('cancel_close', { sid }),
+  handoffNote: (cwd: string) => invoke<string | null>('handoff_note', { cwd }),
   focusTty: (tty: string) => invoke<string>('focus_tty', { tty }),
   sendTty: (tty: string, text: string) => invoke<string>('send_tty', { tty, text, enter: true }),
   sendTyped: (tty: string, text: string) => invoke<string>('send_tty', { tty, text, enter: false }),

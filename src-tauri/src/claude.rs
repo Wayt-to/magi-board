@@ -505,7 +505,7 @@ pub struct Live {
     pub version: Option<String>,
 }
 
-fn pid_alive(pid: i32) -> bool {
+pub fn pid_alive(pid: i32) -> bool {
     // SAFETY: signal 0 only checks that the process exists and is ours.
     pid > 0 && unsafe { libc::kill(pid, 0) } == 0
 }
