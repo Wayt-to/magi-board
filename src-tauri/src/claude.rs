@@ -283,8 +283,32 @@ fn clean_prompt(s: &str) -> Option<String> {
     if t.is_empty() || t.starts_with('<') || t.starts_with("Caveat:") || t.starts_with("[Request interrupted") {
         return None;
     }
-    let one: String = t.split_whitespace().collect::<Vec<_>>().join(" ");
-    Some(one.chars().take(140).collect())
+    // whole prompt, paragraphs kept: tidy spaces per line, at most one blank line in a row
+    let mut out = String::new();
+    let mut blank = false;
+    for line in t.lines() {
+        let l = line.split_whitespace().collect::<Vec<_>>().join(" ");
+        if l.is_empty() {
+            blank = !out.is_empty();
+            continue;
+        }
+        if !out.is_empty() {
+            out.push_str(if blank { "\n\n" } else { "\n" });
+        }
+        blank = false;
+        out.push_str(&l);
+    }
+    Some(out.chars().take(8000).collect())
+}
+
+/// A prompt as a one-line title.
+fn one_line(s: &str, n: usize) -> String {
+    let one = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    if one.chars().count() > n {
+        one.chars().take(n - 1).chain(std::iter::once('…')).collect()
+    } else {
+        one
+    }
 }
 
 impl FileAgg {
@@ -773,7 +797,7 @@ impl Store {
                     .or_else(|| live.as_ref().and_then(|l| l.name.clone()))
                     .or(a.title_ai.clone())
                     .or(a.summary.clone())
-                    .or(a.first_prompt.clone())
+                    .or(a.first_prompt.as_deref().map(|p| one_line(p, 140)))
                     .unwrap_or_else(|| "(başlıksız oturum)".into());
                 Some(Session {
                     status: status.get(&id).cloned(),
@@ -1041,5 +1065,7 @@ mod state_check {
         println!("{counts:?}");
     }
 }
+
+
 
 
