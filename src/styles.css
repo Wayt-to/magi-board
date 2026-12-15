@@ -2455,3 +2455,7 @@ button.ap-opt:hover:not(:disabled) {
   font: 10.5px var(--f-mono);
   color: var(--text-dim);
 }
+
+.agent-card .ac-desc {
+  margin: 4px 0 0;
+}

@@ -10,7 +10,7 @@ import { ClosingTray, type CloseJob } from './components/ClosingTray'
 import { listen } from '@tauri-apps/api/event'
 import type { CloseProgress } from './api'
 import { ApprovalPanel } from './components/ApprovalPanel'
-import { STATE, fmtTokens, relTime, shortModel, shortPath, totalTokens } from './magi'
+import { shortPath } from './magi'
 
 function usePoll(fn: () => void, ms: number, deps: unknown[]) {
   useEffect(() => {
@@ -208,70 +208,11 @@ export default function App() {
           )}
           {session && agent && (
             <div className={`agent-card s-${agent.state}`}>
-              <div className="ac-head">
-                <span className="ac-name">
-                  {agent.name}
-                  <small>·{agent.index}</small>
-                </span>
-                <span className="ac-state">
-                  {STATE[agent.state].jp} {STATE[agent.state].en}
-                </span>
+              <div className="ac-name">
+                {agent.name}
+                <small>·{agent.index}</small>
               </div>
-              <div className="ac-type">
-                {agent.main ? 'ANA OTURUM' : agent.agent_type}
-                {agent.background ? ' · ARKA PLAN' : ''}
-              </div>
-              {agent.description && <div className="ac-desc">{agent.description}</div>}
-              <dl className="kv small">
-                <dt>MODEL</dt>
-                <dd>{shortModel(agent.model)}</dd>
-                <dt>TOKEN</dt>
-                <dd>{fmtTokens(totalTokens(agent.tokens))}</dd>
-                <dt>BAĞLAM</dt>
-                <dd>{fmtTokens(agent.context)}</dd>
-                <dt>TUR</dt>
-                <dd>{agent.turns}</dd>
-                <dt>SON ARAÇ</dt>
-                <dd className="wrap">
-                  {agent.last_tool ?? '—'}
-                  {agent.last_detail ? ` · ${agent.last_detail}` : ''}
-                </dd>
-                <dt>SON İŞLEM</dt>
-                <dd>{relTime(agent.last_activity, now)} önce</dd>
-                {agent.state === 'active' && agent.quiet_ms > 60_000 && (
-                  <>
-                    <dt>DURUM</dt>
-                    <dd className="hot">uzun araç çağrısı sürüyor</dd>
-                  </>
-                )}
-              </dl>
-              <div className="ac-actions">
-                {session.live ? (
-                  <>
-                    <button className="btn" onClick={() => void focus(session)} disabled={!session.live.tty}>
-                      ◎ iTERM'E GİT
-                    </button>
-                    <button
-                      className="btn ghost danger"
-                      onClick={() => setCloseAsk(session)}
-                      disabled={!session.live.tty || closingIds.has(session.id)}
-                    >
-                      {closingIds.has(session.id) ? 'KAPANIYOR…' : '⏻ KAPAT'}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button className="btn primary" onClick={() => void goToTerminal(session)}>
-                      ▶ iTERM'DE DEVAM
-                    </button>
-                    <button className="btn ghost" onClick={() => setLaunch({ session, cwd: session.cwd })}>
-                      AYARLI…
-                    </button>
-                  </>
-                )}
-              </div>
-              <div className="ac-hint">Node'a çift tıkla: iTerm'deki terminale git
-              </div>
+              <div className="ac-desc">{agent.main ? session.title : (agent.description ?? agent.agent_type)}</div>
             </div>
           )}
           </div>
