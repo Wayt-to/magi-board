@@ -1,0 +1,162 @@
+mod claude;
+mod term;
+
+use std::sync::Arc;
+
+use tauri::State;
+
+type Store = Arc<claude::Store>;
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn list_sessions(store: State<'_, Store>) -> Result<Vec<claude::Session>, String> {
+    let s = store.inner().clone();
+    blocking(move || s.sessions()).await
+}
+
+#[tauri::command]
+async fn session_agents(store: State<'_, Store>, path: String) -> Result<Vec<claude::Agent>, String> {
+    let s = store.inner().clone();
+    blocking(move || s.agents(&path)).await
+}
+
+#[tauri::command]
+async fn usage(store: State<'_, Store>) -> Result<claude::UsageReport, String> {
+    let s = store.inner().clone();
+    blocking(move || s.usage()).await
+}
+
+fn valid_id(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+fn valid_model(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || "-._[]".contains(c))
+}
+
+/// `claude [--resume <id> [--fork-session]] [--model <m>]`
+fn claude_command(resume: Option<&str>, model: Option<&str>, fork: bool) -> Result<String, String> {
+    let mut cmd = String::from("claude");
+    if let Some(id) = resume {
+        if !valid_id(id) {
+            return Err("geçersiz oturum kimliği".into());
+        }
+        cmd.push_str(&format!(" --resume {id}"));
+        if fork {
+            cmd.push_str(" --fork-session");
+        }
+    }
+    if let Some(m) = model.filter(|m| !m.is_empty()) {
+        if !valid_model(m) {
+            return Err("geçersiz model adı".into());
+        }
+        cmd.push_str(&format!(" --model {}", term::sh(m)));
+    }
+    Ok(cmd)
+}
+
+#[derive(serde::Deserialize)]
+struct Launch {
+    resume: Option<String>,
+    model: Option<String>,
+    fork: bool,
+    cwd: Option<String>,
+}
+
+#[tauri::command]
+fn start_iterm(launch: Launch) -> Result<(), String> {
+    let cmd = claude_command(launch.resume.as_deref(), launch.model.as_deref(), launch.fork)?;
+    term::open_iterm(&cmd, launch.cwd.as_deref())
+}
+
+#[tauri::command]
+async fn focus_tty(tty: String) -> Result<String, String> {
+    if !tty.starts_with("/dev/tty") {
+        return Err("geçersiz tty".into());
+    }
+    blocking(move || term::focus_tty(&tty)).await?
+}
+
+#[tauri::command]
+async fn send_tty(tty: String, text: String, enter: Option<bool>) -> Result<String, String> {
+    if !tty.starts_with("/dev/tty") {
+        return Err("geçersiz tty".into());
+    }
+    blocking(move || term::send_text(&tty, &text, enter.unwrap_or(true))).await?
+}
+
+#[tauri::command]
+async fn send_keys(tty: String, keys: String) -> Result<String, String> {
+    if !tty.starts_with("/dev/tty") || keys.len() > 6 {
+        return Err("geçersiz istek".into());
+    }
+    blocking(move || term::send_keys(&tty, &keys)).await?
+}
+
+#[tauri::command]
+async fn screen_tail(tty: String) -> Result<Vec<String>, String> {
+    if !tty.starts_with("/dev/tty") {
+        return Err("geçersiz tty".into());
+    }
+    blocking(move || term::screen_tail(&tty, 40)).await?
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        // our own menu: the default one closes the window on ⌘W, which the console uses for tabs
+        .menu(|app| {
+            use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
+            let about = PredefinedMenuItem::about(app, Some("MAGI Board"), None)?;
+            let app_menu = Submenu::with_items(
+                app,
+                "MAGI Board",
+                true,
+                &[
+                    &about,
+                    &PredefinedMenuItem::separator(app)?,
+                    &PredefinedMenuItem::hide(app, None)?,
+                    &PredefinedMenuItem::hide_others(app, None)?,
+                    &PredefinedMenuItem::separator(app)?,
+                    &PredefinedMenuItem::quit(app, None)?,
+                ],
+            )?;
+            let edit = Submenu::with_items(
+                app,
+                "Düzen",
+                true,
+                &[
+                    &PredefinedMenuItem::undo(app, None)?,
+                    &PredefinedMenuItem::redo(app, None)?,
+                    &PredefinedMenuItem::separator(app)?,
+                    &PredefinedMenuItem::cut(app, None)?,
+                    &PredefinedMenuItem::copy(app, None)?,
+                    &PredefinedMenuItem::paste(app, None)?,
+                    &PredefinedMenuItem::select_all(app, None)?,
+                ],
+            )?;
+            let window = Submenu::with_items(
+                app,
+                "Pencere",
+                true,
+                &[&PredefinedMenuItem::minimize(app, None)?, &PredefinedMenuItem::fullscreen(app, None)?],
+            )?;
+            Menu::with_items(app, &[&app_menu, &edit, &window])
+        })
+        .manage::<Store>(Arc::new(claude::Store::default()))
+        .invoke_handler(tauri::generate_handler![
+            list_sessions,
+            session_agents,
+            usage,
+            start_iterm,
+            focus_tty,
+            send_tty,
+            send_keys,
+            screen_tail,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running MAGI Board");
+}

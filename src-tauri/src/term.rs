@@ -1,0 +1,210 @@
+//! External terminals through AppleScript: bring the iTerm2 (or Terminal.app) tab that hosts a
+//! live session to the front by its tty, or open a new iTerm2 window running a command.
+
+use std::process::Command;
+
+fn osascript(script: &str) -> Result<String, String> {
+    let out = Command::new("osascript").arg("-e").arg(script).output().map_err(|e| e.to_string())?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
+}
+
+fn app_running(name: &str) -> bool {
+    osascript(&format!("application \"{name}\" is running")).is_ok_and(|s| s == "true")
+}
+
+/// AppleScript string literal.
+fn q(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// Single-quoted for the shell.
+pub fn sh(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+pub fn focus_tty(tty: &str) -> Result<String, String> {
+    if app_running("iTerm2") {
+        let script = format!(
+            r#"tell application "iTerm2"
+  repeat with w in windows
+    repeat with t in tabs of w
+      repeat with s in sessions of t
+        if tty of s is {tty} then
+          select w
+          tell t to select
+          tell s to select
+          activate
+          return "iTerm2"
+        end if
+      end repeat
+    end repeat
+  end repeat
+end tell
+return """#,
+            tty = q(tty)
+        );
+        if osascript(&script)? == "iTerm2" {
+            return Ok("iTerm2".into());
+        }
+    }
+    if app_running("Terminal") {
+        let script = format!(
+            r#"tell application "Terminal"
+  repeat with w in windows
+    repeat with t in tabs of w
+      if tty of t is {tty} then
+        set selected of t to true
+        set index of w to 1
+        activate
+        return "Terminal"
+      end if
+    end repeat
+  end repeat
+end tell
+return """#,
+            tty = q(tty)
+        );
+        if osascript(&script)? == "Terminal" {
+            return Ok("Terminal".into());
+        }
+    }
+    Err(format!("{tty} hiçbir iTerm2 / Terminal sekmesinde bulunamadı (VS Code veya başka bir terminalde çalışıyor olabilir)"))
+}
+
+/// New iTerm2 window: `cd <cwd> && <command>` typed into its shell.
+pub fn open_iterm(command: &str, cwd: Option<&str>) -> Result<(), String> {
+    let line = match cwd {
+        Some(d) => format!("cd {} && {}", sh(d), command),
+        None => command.to_string(),
+    };
+    let script = format!(
+        r#"tell application "iTerm2"
+  activate
+  set w to (create window with default profile)
+  tell current session of w to write text {}
+end tell"#,
+        q(&line)
+    );
+    osascript(&script).map(|_| ())
+}
+
+/// Type `text` (plus Enter) into the iTerm2 / Terminal.app session on `tty`: how the board talks to
+/// a live Claude session that runs in another terminal.
+pub fn send_text(tty: &str, text: &str, newline: bool) -> Result<String, String> {
+    let nl = if newline { "" } else { " newline no" };
+    if app_running("iTerm2") {
+        let script = format!(
+            r#"tell application "iTerm2"
+  repeat with w in windows
+    repeat with t in tabs of w
+      repeat with s in sessions of t
+        if tty of s is {tty} then
+          tell s to write text {text}{nl}
+          return "iTerm2"
+        end if
+      end repeat
+    end repeat
+  end repeat
+end tell
+return """#,
+            tty = q(tty),
+            text = q(text),
+            nl = nl
+        );
+        if osascript(&script)? == "iTerm2" {
+            return Ok("iTerm2".into());
+        }
+    }
+    if app_running("Terminal") {
+        let script = format!(
+            r#"tell application "Terminal"
+  repeat with w in windows
+    repeat with t in tabs of w
+      if tty of t is {tty} then
+        do script {text} in t
+        return "Terminal"
+      end if
+    end repeat
+  end repeat
+end tell
+return """#,
+            tty = q(tty),
+            text = q(text)
+        );
+        if osascript(&script)? == "Terminal" {
+            return Ok("Terminal".into());
+        }
+    }
+    Err(format!("{tty} hiçbir iTerm2 / Terminal sekmesinde bulunamadı"))
+}
+
+/// Press keys in the iTerm2 session on `tty` without Enter (menu choices: "1", "2", …), or only
+/// Enter when `keys` is empty.
+pub fn send_keys(tty: &str, keys: &str) -> Result<String, String> {
+    if !app_running("iTerm2") {
+        return Err("tuş göndermek için oturumun iTerm2'de çalışması gerekiyor".into());
+    }
+    let action = match keys {
+        "" | "enter" => "write text \"\"".to_string(),
+        "esc" => "write text (ASCII character 27) newline no".to_string(),
+        // Ctrl+V: Claude Code reads the image from the clipboard itself
+        "ctrlv" => "write text (ASCII character 22) newline no".to_string(),
+        "up" => "write text ((ASCII character 27) & \"[A\") newline no".to_string(),
+        "down" => "write text ((ASCII character 27) & \"[B\") newline no".to_string(),
+        k if k.chars().all(|c| c.is_ascii_digit()) => format!("write text {} newline no", q(k)),
+        _ => return Err("desteklenmeyen tuş".into()),
+    };
+    let script = format!(
+        r#"tell application "iTerm2"
+  repeat with w in windows
+    repeat with t in tabs of w
+      repeat with s in sessions of t
+        if tty of s is {tty} then
+          tell s to {action}
+          return "iTerm2"
+        end if
+      end repeat
+    end repeat
+  end repeat
+end tell
+return """#,
+        tty = q(tty)
+    );
+    match osascript(&script)?.as_str() {
+        "iTerm2" => Ok("iTerm2".into()),
+        _ => Err(format!("{tty} iTerm2'de bulunamadı")),
+    }
+}
+
+/// The visible text of the iTerm2 session on `tty`, last `lines` non-empty lines: Claude's own
+/// spinner line ("✳ Moseying… (2m 42s · ↓ 14k tokens)") and any question / permission dialog.
+pub fn screen_tail(tty: &str, lines: usize) -> Result<Vec<String>, String> {
+    if !app_running("iTerm2") {
+        return Err("iTerm2 çalışmıyor".into());
+    }
+    let script = format!(
+        r#"tell application "iTerm2"
+  repeat with w in windows
+    repeat with t in tabs of w
+      repeat with s in sessions of t
+        if tty of s is {tty} then return contents of s
+      end repeat
+    end repeat
+  end repeat
+end tell
+return "MAGI::NO_SESSION""#,
+        tty = q(tty)
+    );
+    let text = osascript(&script)?;
+    if text == "MAGI::NO_SESSION" {
+        return Err("oturum iTerm2'de değil".into());
+    }
+    let mut out: Vec<String> =
+        text.lines().map(|l| l.trim_end().to_string()).filter(|l| !l.trim().is_empty()).collect();
+    let n = out.len().saturating_sub(lines);
+    Ok(out.split_off(n))
+}
