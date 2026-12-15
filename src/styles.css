@@ -975,19 +975,19 @@ button {
 }
 
 .topo-body {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
 }
 
 .agent-card {
-  flex: none;
-  align-self: flex-end;
-  margin: 0 0 12px 12px;
-  order: -1;
-  width: 260px;
-  max-height: calc(100% - 24px);
-  overflow-y: auto;
+  position: absolute;
+  z-index: 5;
+  left: 12px;
+  bottom: 12px;
+  max-width: 320px;
+  pointer-events: none; /* a label over the map: clicks reach the nodes under it */
   padding: 10px 12px;
   background: rgba(8, 5, 3, 0.94);
   border: 1px solid var(--line-hi);
