@@ -798,7 +798,7 @@ impl Store {
                     .or(a.title_ai.clone())
                     .or(a.summary.clone())
                     .or(a.first_prompt.as_deref().map(|p| one_line(p, 140)))
-                    .unwrap_or_else(|| "(başlıksız oturum)".into());
+                    .unwrap_or_else(|| crate::i18n::t("(başlıksız oturum)", "(untitled session)").into());
                 Some(Session {
                     status: status.get(&id).cloned(),
                     id,
@@ -1065,6 +1065,7 @@ mod state_check {
         println!("{counts:?}");
     }
 }
+
 
 
 

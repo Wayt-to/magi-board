@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type Session } from '../api'
 import { parseDialog, type Dialog } from '../screen'
 import { relTime, shortPath } from '../magi'
+import { L } from '../i18n'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -83,9 +84,9 @@ export function ApprovalPanel({
       <div className="ap-head">
         <span className="ap-lamp" />
         <span className="jp">要承認</span>
-        <span className="ap-title">ONAY BEKLENİYOR</span>
+        <span className="ap-title">{L('ONAY BEKLENİYOR', 'AWAITING APPROVAL')}</span>
         <span className="ap-since">{session.live?.status_since ? relTime(session.live.status_since, now) : ''}</span>
-        <button className="ap-x" onClick={onClose} title="Paneli kapat (oturum beklemeye devam eder)">
+        <button className="ap-x" onClick={onClose} title={L('Paneli kapat (oturum beklemeye devam eder)', 'Close the panel (the session keeps waiting)')}>
           ×
         </button>
       </div>
@@ -94,16 +95,21 @@ export function ApprovalPanel({
         <span>{shortPath(session.cwd)}</span>
       </div>
 
-      {read === 'wait' && <div className="ap-note">Ekran okunuyor…</div>}
+      {read === 'wait' && <div className="ap-note">{L('Ekran okunuyor…', 'Reading the screen…')}</div>}
       {read === 'err' && (
         <div className="ap-note">
-          Bu oturumun ekranı okunamıyor (iTerm2 dışında bir terminalde çalışıyor olabilir). Soruyu görmek ve cevaplamak için
-          kendi terminaline geç.
+          {L(
+            'Bu oturumun ekranı okunamıyor (iTerm2 dışında bir terminalde çalışıyor olabilir). Soruyu görmek ve cevaplamak için kendi terminaline geç.',
+            "This session's screen can't be read (it may run in a terminal other than iTerm2). Switch to its terminal to see and answer the question.",
+          )}
         </div>
       )}
       {read === 'none' && (
         <div className="ap-note">
-          Ekranda seçenekli bir soru bulunamadı. Oturum yanıtını bekliyor olabilir; kendi terminaline geçip bakabilirsin.
+          {L(
+            'Ekranda seçenekli bir soru bulunamadı. Oturum yanıtını bekliyor olabilir; kendi terminaline geçip bakabilirsin.',
+            'No question with options on the screen. The session may be waiting for your reply; switch to its terminal to look.',
+          )}
         </div>
       )}
 
@@ -122,12 +128,12 @@ export function ApprovalPanel({
                   <div className="ap-free">
                     <input
                       value={free[o.key] ?? ''}
-                      placeholder="Cevabını yaz, Enter ile gönder"
+                      placeholder={L('Cevabını yaz, Enter ile gönder', 'Type your answer, Enter to send')}
                       onChange={(e) => setFree({ ...free, [o.key]: e.target.value })}
                       onKeyDown={(e) => e.key === 'Enter' && void answer(o.key)}
                     />
                     <button className="btn primary small" disabled={busy} onClick={() => void answer(o.key)}>
-                      GÖNDER
+                      {L('GÖNDER', 'SEND')}
                     </button>
                   </div>
                 </div>
@@ -152,12 +158,12 @@ export function ApprovalPanel({
 
       <div className="ap-foot">
         <button className="btn ghost small" onClick={onFocus} disabled={!tty}>
-          ◎ TERMİNALE GİT
+          ◎ {L('TERMİNALE GİT', 'GO TO TERMINAL')}
         </button>
         <button className="btn ghost small" disabled={!tty || busy} onClick={() => void press([() => api.sendKeys(tty!, 'esc')])}>
-          ESC · İPTAL
+          ESC · {L('İPTAL', 'CANCEL')}
         </button>
-        <span className="ap-hint">Seçimler iTerm'deki oturuma tuş olarak gönderilir.</span>
+        <span className="ap-hint">{L("Seçimler iTerm'deki oturuma tuş olarak gönderilir.", 'Choices are sent to the iTerm session as key presses.')}</span>
       </div>
     </div>
   )

@@ -12,7 +12,11 @@ fn osascript(script: &str) -> Result<String, String> {
         log_error(&err);
         if err.contains("-1743") || err.contains("-1744") || err.contains("Not authorized") {
             open_automation_settings();
-            return Err("MAGI Board'un iTerm'i kontrol etme izni yok. Açılan Sistem Ayarları › Gizlilik ve Güvenlik › Otomasyon bölümünde MAGI Board altındaki iTerm'i aç, sonra tekrar dene.".into());
+            return Err(crate::i18n::t(
+                "MAGI Board'un iTerm'i kontrol etme izni yok. Açılan Sistem Ayarları › Gizlilik ve Güvenlik › Otomasyon bölümünde MAGI Board altındaki iTerm'i aç, sonra tekrar dene.",
+                "MAGI Board is not allowed to control iTerm. In System Settings › Privacy & Security › Automation (now open), turn on iTerm under MAGI Board, then try again.",
+            )
+            .into());
         }
         Err(err)
     }
@@ -103,7 +107,11 @@ return """#,
             return Ok("Terminal".into());
         }
     }
-    Err(format!("{tty} hiçbir iTerm2 / Terminal sekmesinde bulunamadı (VS Code veya başka bir terminalde çalışıyor olabilir)"))
+    Err(if crate::i18n::en() {
+        format!("{tty} is not in any iTerm2 / Terminal tab (it may run in VS Code or another terminal)")
+    } else {
+        format!("{tty} hiçbir iTerm2 / Terminal sekmesinde bulunamadı (VS Code veya başka bir terminalde çalışıyor olabilir)")
+    })
 }
 
 /// New iTerm2 window: `cd <cwd> && <command>` typed into its shell.
@@ -170,14 +178,18 @@ return """#,
             return Ok("Terminal".into());
         }
     }
-    Err(format!("{tty} hiçbir iTerm2 / Terminal sekmesinde bulunamadı"))
+    Err(if crate::i18n::en() {
+        format!("{tty} is not in any iTerm2 / Terminal tab")
+    } else {
+        format!("{tty} hiçbir iTerm2 / Terminal sekmesinde bulunamadı")
+    })
 }
 
 /// Press keys in the iTerm2 session on `tty` without Enter (menu choices: "1", "2", …), or only
 /// Enter when `keys` is empty.
 pub fn send_keys(tty: &str, keys: &str) -> Result<String, String> {
     if !app_running("iTerm2") {
-        return Err("tuş göndermek için oturumun iTerm2'de çalışması gerekiyor".into());
+        return Err(crate::i18n::t("tuş göndermek için oturumun iTerm2'de çalışması gerekiyor", "sending keys needs the session to run in iTerm2").into());
     }
     let action = match keys {
         "" | "enter" => "write text \"\"".to_string(),
@@ -187,7 +199,7 @@ pub fn send_keys(tty: &str, keys: &str) -> Result<String, String> {
         "up" => "write text ((ASCII character 27) & \"[A\") newline no".to_string(),
         "down" => "write text ((ASCII character 27) & \"[B\") newline no".to_string(),
         k if k.chars().all(|c| c.is_ascii_digit()) => format!("write text {} newline no", q(k)),
-        _ => return Err("desteklenmeyen tuş".into()),
+        _ => return Err(crate::i18n::t("desteklenmeyen tuş", "unsupported key").into()),
     };
     let script = format!(
         r#"tell application "iTerm2"
@@ -207,7 +219,7 @@ return """#,
     );
     match osascript(&script)?.as_str() {
         "iTerm2" => Ok("iTerm2".into()),
-        _ => Err(format!("{tty} iTerm2'de bulunamadı")),
+        _ => Err(if crate::i18n::en() { format!("{tty} was not found in iTerm2") } else { format!("{tty} iTerm2'de bulunamadı") }),
     }
 }
 
@@ -215,7 +227,7 @@ return """#,
 /// spinner line ("✳ Moseying… (2m 42s · ↓ 14k tokens)") and any question / permission dialog.
 pub fn screen_tail(tty: &str, lines: usize) -> Result<Vec<String>, String> {
     if !app_running("iTerm2") {
-        return Err("iTerm2 çalışmıyor".into());
+        return Err(crate::i18n::t("iTerm2 çalışmıyor", "iTerm2 is not running").into());
     }
     let script = format!(
         r#"tell application "iTerm2"
@@ -232,7 +244,7 @@ return "MAGI::NO_SESSION""#,
     );
     let text = osascript(&script)?;
     if text == "MAGI::NO_SESSION" {
-        return Err("oturum iTerm2'de değil".into());
+        return Err(crate::i18n::t("oturum iTerm2'de değil", "the session is not in iTerm2").into());
     }
     let mut out: Vec<String> =
         text.lines().map(|l| l.trim_end().to_string()).filter(|l| !l.trim().is_empty()).collect();

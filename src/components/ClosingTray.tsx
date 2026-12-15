@@ -1,4 +1,5 @@
 import type { CloseProgress } from '../api'
+import { L } from '../i18n'
 
 export interface CloseJob extends CloseProgress {
   title: string
@@ -33,16 +34,18 @@ export function ClosingTray({ jobs, now, onCancel, onDismiss }: Props) {
             <div className="cl-head">
               <span className="cl-phase">
                 {!done && <i className="spin">⬡</i>}
-                {LABEL[j.phase]} · KAPANIŞ
+                {LABEL[j.phase]} · {L('KAPANIŞ', 'CLOSING')}
               </span>
-              <span className="cl-time">{Math.round((now - j.started) / 1000)} sn</span>
+              <span className="cl-time">
+                {Math.round((now - j.started) / 1000)} {L('sn', 's')}
+              </span>
               {done ? (
-                <button onClick={() => onDismiss(j.sid)} title="Kapat">
+                <button onClick={() => onDismiss(j.sid)} title={L('Kapat', 'Dismiss')}>
                   ×
                 </button>
               ) : (
-                <button onClick={() => onCancel(j.sid)} title="Kapanışı iptal et, oturum açık kalsın">
-                  İPTAL
+                <button onClick={() => onCancel(j.sid)} title={L('Kapanışı iptal et, oturum açık kalsın', 'Cancel the close, keep the session open')}>
+                  {L('İPTAL', 'CANCEL')}
                 </button>
               )}
             </div>

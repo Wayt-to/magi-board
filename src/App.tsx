@@ -11,6 +11,7 @@ import { listen } from '@tauri-apps/api/event'
 import type { CloseProgress } from './api'
 import { ApprovalPanel } from './components/ApprovalPanel'
 import { shortPath } from './magi'
+import { L, useLang } from './i18n'
 
 function usePoll(fn: () => void, ms: number, deps: unknown[]) {
   useEffect(() => {
@@ -22,6 +23,7 @@ function usePoll(fn: () => void, ms: number, deps: unknown[]) {
 }
 
 export default function App() {
+  useLang() // re-render everything when the language changes
   const [sessions, setSessions] = useState<Session[]>([])
   const [selId, setSelId] = useState<string | null>(null)
   const [agents, setAgents] = useState<Agent[]>([])
@@ -94,10 +96,10 @@ export default function App() {
   }
 
   const focus = async (s: Session) => {
-    if (!s.live?.tty) return say('Bu oturumun terminali bulunamadı', true)
+    if (!s.live?.tty) return say(L('Bu oturumun terminali bulunamadı', "This session's terminal was not found"), true)
     try {
       const app = await api.focusTty(s.live.tty)
-      say(`${app} içindeki oturuma geçildi`)
+      say(L(`${app} içindeki oturuma geçildi`, `Switched to the session in ${app}`))
     } catch (e) {
       say(String(e), true)
     }
@@ -108,7 +110,7 @@ export default function App() {
     if (s.live) return focus(s)
     try {
       await api.startITerm({ resume: s.id, model: null, fork: false, cwd: s.cwd })
-      say('Oturum iTerm2 penceresinde devam ettiriliyor')
+      say(L('Oturum iTerm2 penceresinde devam ettiriliyor', 'Resuming the session in an iTerm2 window'))
     } catch (e) {
       say(String(e), true)
     }
@@ -126,13 +128,13 @@ export default function App() {
 
   const closeSession = async (s: Session, note: boolean) => {
     setCloseAsk(null)
-    if (!s.live?.tty || !s.cwd) return say('Oturumun terminali ya da klasörü bulunamadı', true)
+    if (!s.live?.tty || !s.cwd) return say(L('Oturumun terminali ya da klasörü bulunamadı', "The session's terminal or folder was not found"), true)
     const job: CloseJob = {
       sid: s.id,
       title: s.title,
       started: Date.now(),
       phase: 'sent',
-      message: note ? 'Kapanış başlatılıyor…' : '/exit gönderiliyor…',
+      message: note ? L('Kapanış başlatılıyor…', 'Starting the close…') : L('/exit gönderiliyor…', 'Sending /exit…'),
       note: null,
       file: null,
     }
@@ -152,7 +154,7 @@ export default function App() {
     setLaunch(null)
     try {
       await api.startITerm(l)
-      say('iTerm2 penceresinde başlatıldı')
+      say(L('iTerm2 penceresinde başlatıldı', 'Started in an iTerm2 window'))
     } catch (e) {
       say(String(e), true)
     }
@@ -185,7 +187,7 @@ export default function App() {
             <span className="ph-sess">{session ? session.title : '—'}</span>
             <label className="toggle">
               <input type="checkbox" checked={showComplete} onChange={(e) => setShowComplete(e.target.checked)} />
-              <span>tamamlananlar</span>
+              <span>{L('tamamlananlar', 'finished')}</span>
             </label>
           </header>
           <div className="topo-body">
@@ -221,7 +223,10 @@ export default function App() {
               <span>{shortPath(session.cwd)}</span>
               <span>{session.id}</span>
               <span>
-                {named.filter((a) => !a.main).length} alt ajan · {named.filter((a) => a.state === 'active').length} aktif
+                {L(
+                  `${named.filter((a) => !a.main).length} alt ajan · ${named.filter((a) => a.state === 'active').length} aktif`,
+                  `${named.filter((a) => !a.main).length} subagents · ${named.filter((a) => a.state === 'active').length} active`,
+                )}
               </span>
             </div>
           )}

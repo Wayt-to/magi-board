@@ -1,5 +1,6 @@
 mod claude;
 mod handoff;
+mod i18n;
 mod term;
 
 use std::sync::Arc;
@@ -39,13 +40,14 @@ fn valid_model(s: &str) -> bool {
 }
 
 /// `claude [--resume <id> [--fork-session]] [--model <m>]`
-const HANDOFF_PROMPT: &str = "Bu yeni bir oturum. .ajan-ortami/DEVIR.md dosyasındaki son devir notunu oku, durumu 3-5 satırda özetle ve kaldığın yerden devam et.";
+const HANDOFF_PROMPT_TR: &str = "Bu yeni bir oturum. .ajan-ortami/DEVIR.md dosyasındaki son devir notunu oku, durumu 3-5 satırda özetle ve kaldığın yerden devam et.";
+const HANDOFF_PROMPT_EN: &str = "This is a new session. Read the last handoff note in .ajan-ortami/DEVIR.md, sum up where things stand in 3-5 lines and carry on from there.";
 
 fn claude_command(resume: Option<&str>, model: Option<&str>, fork: bool, handoff: bool) -> Result<String, String> {
     let mut cmd = String::from("claude");
     if let Some(id) = resume {
         if !valid_id(id) {
-            return Err("geçersiz oturum kimliği".into());
+            return Err(i18n::t("geçersiz oturum kimliği", "invalid session id").into());
         }
         cmd.push_str(&format!(" --resume {id}"));
         if fork {
@@ -54,12 +56,12 @@ fn claude_command(resume: Option<&str>, model: Option<&str>, fork: bool, handoff
     }
     if let Some(m) = model.filter(|m| !m.is_empty()) {
         if !valid_model(m) {
-            return Err("geçersiz model adı".into());
+            return Err(i18n::t("geçersiz model adı", "invalid model name").into());
         }
         cmd.push_str(&format!(" --model {}", term::sh(m)));
     }
     if handoff && resume.is_none() {
-        cmd.push_str(&format!(" {}", term::sh(HANDOFF_PROMPT)));
+        cmd.push_str(&format!(" {}", term::sh(i18n::t(HANDOFF_PROMPT_TR, HANDOFF_PROMPT_EN))));
     }
     Ok(cmd)
 }
@@ -79,7 +81,7 @@ async fn start_iterm(launch: Launch) -> Result<(), String> {
     let cmd = claude_command(launch.resume.as_deref(), launch.model.as_deref(), launch.fork, launch.handoff)?;
     if let Some(d) = launch.cwd.as_deref() {
         if !std::path::Path::new(d).is_dir() {
-            return Err(format!("Oturumun klasörü artık yok: {d}"));
+            return Err(if i18n::en() { format!("The session's folder no longer exists: {d}") } else { format!("Oturumun klasörü artık yok: {d}") });
         }
     }
     blocking(move || term::open_iterm(&cmd, launch.cwd.as_deref())).await?
@@ -88,7 +90,7 @@ async fn start_iterm(launch: Launch) -> Result<(), String> {
 #[tauri::command]
 async fn focus_tty(tty: String) -> Result<String, String> {
     if !tty.starts_with("/dev/tty") {
-        return Err("geçersiz tty".into());
+        return Err(i18n::t("geçersiz tty", "invalid tty").into());
     }
     blocking(move || term::focus_tty(&tty)).await?
 }
@@ -96,7 +98,7 @@ async fn focus_tty(tty: String) -> Result<String, String> {
 #[tauri::command]
 async fn send_tty(tty: String, text: String, enter: Option<bool>) -> Result<String, String> {
     if !tty.starts_with("/dev/tty") {
-        return Err("geçersiz tty".into());
+        return Err(i18n::t("geçersiz tty", "invalid tty").into());
     }
     blocking(move || term::send_text(&tty, &text, enter.unwrap_or(true))).await?
 }
@@ -104,7 +106,7 @@ async fn send_tty(tty: String, text: String, enter: Option<bool>) -> Result<Stri
 #[tauri::command]
 async fn send_keys(tty: String, keys: String) -> Result<String, String> {
     if !tty.starts_with("/dev/tty") || keys.len() > 6 {
-        return Err("geçersiz istek".into());
+        return Err(i18n::t("geçersiz istek", "invalid request").into());
     }
     blocking(move || term::send_keys(&tty, &keys)).await?
 }
@@ -112,7 +114,7 @@ async fn send_keys(tty: String, keys: String) -> Result<String, String> {
 #[tauri::command]
 async fn screen_tail(tty: String) -> Result<Vec<String>, String> {
     if !tty.starts_with("/dev/tty") {
-        return Err("geçersiz tty".into());
+        return Err(i18n::t("geçersiz tty", "invalid tty").into());
     }
     blocking(move || term::screen_tail(&tty, 40)).await?
 }
@@ -131,10 +133,10 @@ struct CloseReq {
 #[tauri::command]
 fn close_session(app: tauri::AppHandle, closing: State<'_, Arc<handoff::Closing>>, req: CloseReq) -> Result<(), String> {
     if !req.tty.starts_with("/dev/tty") || req.pid <= 0 {
-        return Err("geçersiz oturum".into());
+        return Err(i18n::t("geçersiz oturum", "invalid session").into());
     }
     if !std::path::Path::new(&req.cwd).is_dir() {
-        return Err(format!("proje klasörü yok: {}", req.cwd));
+        return Err(if i18n::en() { format!("project folder not found: {}", req.cwd) } else { format!("proje klasörü yok: {}", req.cwd) });
     }
     let closing = closing.inner().clone();
     let job = handoff::Job { sid: req.sid, pid: req.pid, tty: req.tty, cwd: req.cwd, title: req.title, note: req.note };
@@ -151,6 +153,19 @@ fn handoff_note(cwd: String) -> Option<String> {
 #[tauri::command]
 fn cancel_close(closing: State<'_, Arc<handoff::Closing>>, sid: String) -> bool {
     closing.cancel(&sid)
+}
+
+/// The UI language: backend messages, menus and prompts to Claude follow it.
+#[tauri::command]
+fn set_lang(app: tauri::AppHandle, lang: String) {
+    i18n::set(&lang);
+    if let Some(menu) = app.menu() {
+        for (id, tr, en) in [("edit", "Düzen", "Edit"), ("window", "Pencere", "Window")] {
+            if let Some(tauri::menu::MenuItemKind::Submenu(sm)) = menu.get(id) {
+                let _ = sm.set_text(if i18n::en() { en } else { tr });
+            }
+        }
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -178,8 +193,9 @@ pub fn run() {
                     &PredefinedMenuItem::quit(app, None)?,
                 ],
             )?;
-            let edit = Submenu::with_items(
+            let edit = Submenu::with_id_and_items(
                 app,
+                "edit",
                 "Düzen",
                 true,
                 &[
@@ -192,8 +208,9 @@ pub fn run() {
                     &PredefinedMenuItem::select_all(app, None)?,
                 ],
             )?;
-            let window = Submenu::with_items(
+            let window = Submenu::with_id_and_items(
                 app,
+                "window",
                 "Pencere",
                 true,
                 &[&PredefinedMenuItem::minimize(app, None)?, &PredefinedMenuItem::fullscreen(app, None)?],
@@ -214,6 +231,7 @@ pub fn run() {
             close_session,
             cancel_close,
             handoff_note,
+            set_lang,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MAGI Board");

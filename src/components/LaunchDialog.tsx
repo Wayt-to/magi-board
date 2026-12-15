@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Launch, type Session } from '../api'
-import { MODELS, shortPath } from '../magi'
+import { models, shortPath } from '../magi'
+import { L } from '../i18n'
 
 export interface LaunchRequest {
   session: Session | null
@@ -49,7 +50,7 @@ export function LaunchDialog({ req, onCancel, onLaunch }: Props) {
       <div className="modal" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === 'Enter' && go()}>
         <div className="modal-head">
           <span className="jp">{session ? '再起動' : '起動'}</span>
-          {session ? 'OTURUMU BAŞLAT' : 'YENİ OTURUM'}
+          {session ? L('OTURUMU BAŞLAT', 'START SESSION') : L('YENİ OTURUM', 'NEW SESSION')}
         </div>
         {session && (
           <div className="modal-sess">
@@ -62,7 +63,7 @@ export function LaunchDialog({ req, onCancel, onLaunch }: Props) {
         <label className="field">
           <span>MODEL</span>
           <select value={model} onChange={(e) => setModel(e.target.value)}>
-            {MODELS.map((m) => (
+            {models().map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label}
               </option>
@@ -70,14 +71,19 @@ export function LaunchDialog({ req, onCancel, onLaunch }: Props) {
           </select>
         </label>
         <label className="field">
-          <span>KLASÖR</span>
-          <input value={cwd} onChange={(e) => setCwd(e.target.value)} placeholder="~ (ev dizini)" disabled={!!session} />
+          <span>{L('KLASÖR', 'FOLDER')}</span>
+          <input value={cwd} onChange={(e) => setCwd(e.target.value)} placeholder={L('~ (ev dizini)', '~ (home folder)')} disabled={!!session} />
         </label>
         {note && (
           <div className="handoff-pick">
             <label className="check">
               <input type="checkbox" checked={fromNote} onChange={(e) => setFromNote(e.target.checked)} />
-              <span>Devir notundan yeni oturum: yeni bir konuşma açılır, Claude .ajan-ortami/DEVIR.md'deki son notu okuyup devam eder</span>
+              <span>
+                {L(
+                  "Devir notundan yeni oturum: yeni bir konuşma açılır, Claude .ajan-ortami/DEVIR.md'deki son notu okuyup devam eder",
+                  'New session from the handoff note: a fresh conversation where Claude reads the last note in .ajan-ortami/DEVIR.md and carries on',
+                )}
+              </span>
             </label>
             {fromNote && <pre className="cl-note">{note}</pre>}
           </div>
@@ -85,21 +91,26 @@ export function LaunchDialog({ req, onCancel, onLaunch }: Props) {
         {session && !handoff && (
           <label className="check">
             <input type="checkbox" checked={fork} onChange={(e) => setFork(e.target.checked)} />
-            <span>Kopyasını aç (--fork-session): asıl oturum değişmeden yeni bir dal başlar</span>
+            <span>
+              {L(
+                'Kopyasını aç (--fork-session): asıl oturum değişmeden yeni bir dal başlar',
+                'Open a copy (--fork-session): a new branch starts and the original session stays as it is',
+              )}
+            </span>
           </label>
         )}
         <div className="cmd-preview">
           $ claude{session && !handoff ? ` --resume ${session.id.slice(0, 8)}…` : ''}
           {session && !handoff && fork ? ' --fork-session' : ''}
           {model ? ` --model ${model}` : ''}
-          {handoff ? ' "…DEVIR.md\'deki son notu oku ve devam et"' : ''}
+          {handoff ? L(' "…DEVIR.md\'deki son notu oku ve devam et"', ' "…read the last note in DEVIR.md and continue"') : ''}
         </div>
         <div className="modal-actions">
           <button className="btn ghost" onClick={onCancel}>
-            VAZGEÇ
+            {L('VAZGEÇ', 'CANCEL')}
           </button>
           <button className="btn primary" onClick={go} autoFocus>
-            ▶ iTERM'DE BAŞLAT
+            ▶ {L("iTERM'DE BAŞLAT", 'START IN iTERM')}
           </button>
         </div>
       </div>

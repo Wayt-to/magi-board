@@ -1,5 +1,6 @@
 import type { Session, UsageReport } from '../api'
 import { sessionState } from './Roster'
+import { L, setLang, useLang } from '../i18n'
 
 type VoteState = 'ok' | 'warn' | 'no' | 'none'
 
@@ -9,6 +10,11 @@ const VOTE_JP: Record<VoteState, string> = { ok: '承認', warn: '警告', no: '
 function limitVote(pct: number | null): VoteState {
   if (pct === null) return 'none'
   return pct < 85 ? 'ok' : pct < 95 ? 'warn' : 'no'
+}
+
+function limitWhy(what: string, pct: number | null): string {
+  const now = pct === null ? '' : L(` (şu an %${Math.round(pct)})`, ` (now ${Math.round(pct)}%)`)
+  return L(`${what}: %85 altı onay, %85–95 uyarı, %95 ve üstü red`, `${what}: under 85% approve, 85–95% warn, 95% and up reject`) + now
 }
 
 function Vote({ name, state, why }: { name: string; state: VoteState; why: string }) {
@@ -31,6 +37,7 @@ export function Header({
   now: number
   onAlert: () => void
 }) {
+  const lang = useLang()
   const live = sessions.filter((s) => s.live)
   const waiting = live.filter((s) => sessionState(s).cls === 'waiting').length
   const busy = live.filter((s) => sessionState(s).cls === 'active').length
@@ -64,14 +71,14 @@ export function Header({
       {waiting > 0 && (
         <button className="alert-btn" onClick={onAlert}>
           <span className="jp">要承認</span>
-          <span>{waiting} OTURUM ONAY BEKLİYOR</span>
+          <span>{L(`${waiting} OTURUM ONAY BEKLİYOR`, `${waiting} SESSION${waiting > 1 ? 'S' : ''} AWAITING APPROVAL`)}</span>
         </button>
       )}
 
       <div className="votes">
-        <Vote name="MELCHIOR·1" state={votes[0]} why={`5 saatlik limit: %85 altı onay, %85–95 uyarı, %95 ve üstü red${h5 !== null ? ` (şu an %${Math.round(h5)})` : ''}`} />
-        <Vote name="BALTHASAR·2" state={votes[1]} why={`7 günlük limit: %85 altı onay, %85–95 uyarı, %95 ve üstü red${d7 !== null ? ` (şu an %${Math.round(d7)})` : ''}`} />
-        <Vote name="CASPER·3" state={votes[2]} why="onay bekleyen ajan yok mu" />
+        <Vote name="MELCHIOR·1" state={votes[0]} why={limitWhy(L('5 saatlik limit', '5-hour limit'), h5)} />
+        <Vote name="BALTHASAR·2" state={votes[1]} why={limitWhy(L('7 günlük limit', '7-day limit'), d7)} />
+        <Vote name="CASPER·3" state={votes[2]} why={L('onay bekleyen ajan yok mu', 'no agent waiting for approval?')} />
         <div className={`verdict ${verdict}`}>
           <span className="jp">{VERDICT.jp}</span>
           <span>{VERDICT.en}</span>
@@ -80,21 +87,29 @@ export function Header({
 
       <div className="counters">
         <div>
-          <label>CANLI</label>
+          <label>{L('CANLI', 'LIVE')}</label>
           <b>{live.length}</b>
         </div>
         <div>
-          <label>ÇALIŞIYOR</label>
+          <label>{L('ÇALIŞIYOR', 'WORKING')}</label>
           <b className="o">{busy}</b>
         </div>
         <div>
-          <label>BEKLİYOR</label>
+          <label>{L('BEKLİYOR', 'WAITING')}</label>
           <b className={waiting ? 'r' : ''}>{waiting}</b>
         </div>
         <div>
-          <label>OTURUM</label>
+          <label>{L('OTURUM', 'SESSIONS')}</label>
           <b>{sessions.length}</b>
         </div>
+      </div>
+
+      <div className="lang-switch" role="group" aria-label="Language">
+        {(['tr', 'en'] as const).map((l) => (
+          <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>
+            {l.toUpperCase()}
+          </button>
+        ))}
       </div>
 
       <div className="clock">

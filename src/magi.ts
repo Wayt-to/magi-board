@@ -1,4 +1,5 @@
 import type { AgentState, Tokens } from './api'
+import { L } from './i18n'
 
 /** Node names: the three MAGI, then the Angels, then numbered units. */
 const NAMES = [
@@ -33,13 +34,21 @@ export const totalTokens = (t: Tokens) => t.input + t.output + t.cache_read + t.
 /** Tokens that cost fresh compute: input, output and cache writes (cache reads are ~free). */
 export const workTokens = (t: Tokens) => t.input + t.output + t.cache_write
 
+/** Short age: "şimdi" / "now", 5dk / 5m, 3sa / 3h, 2g / 2d, 1ay / 1mo. */
 export function relTime(ms: number, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - ms) / 1000))
-  if (s < 45) return 'şimdi'
-  if (s < 3600) return `${Math.round(s / 60)}dk`
-  if (s < 86400) return `${Math.round(s / 3600)}sa`
-  if (s < 86400 * 30) return `${Math.round(s / 86400)}g`
-  return `${Math.round(s / (86400 * 30))}ay`
+  if (s < 45) return L('şimdi', 'now')
+  if (s < 3600) return `${Math.round(s / 60)}${L('dk', 'm')}`
+  if (s < 86400) return `${Math.round(s / 3600)}${L('sa', 'h')}`
+  if (s < 86400 * 30) return `${Math.round(s / 86400)}${L('g', 'd')}`
+  return `${Math.round(s / (86400 * 30))}${L('ay', 'mo')}`
+}
+
+/** An age as a phrase: "şimdi" / "just now", or "5dk önce" / "5m ago". */
+export function ago(ms: number, now = Date.now()): string {
+  const r = relTime(ms, now)
+  if (now - ms < 45_000) return L('şimdi', 'just now')
+  return L(`${r} önce`, `${r} ago`)
 }
 
 export function countdown(unixSec: number | null, now = Date.now()): string {
@@ -49,9 +58,9 @@ export function countdown(unixSec: number | null, now = Date.now()): string {
   s -= d * 86400
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
-  if (d > 0) return `${d}g ${h}sa`
-  if (h > 0) return `${h}sa ${String(m).padStart(2, '0')}dk`
-  return `${m}dk`
+  if (d > 0) return `${d}${L('g', 'd')} ${h}${L('sa', 'h')}`
+  if (h > 0) return `${h}${L('sa', 'h')} ${String(m).padStart(2, '0')}${L('dk', 'm')}`
+  return `${m}${L('dk', 'm')}`
 }
 
 /** claude-opus-5-5 → OPUS 5.5 */
@@ -78,11 +87,11 @@ export function hexPoints(cx: number, cy: number, r: number): string {
   return pts.join(' ')
 }
 
-export const MODELS: { id: string; label: string }[] = [
-  { id: '', label: 'VARSAYILAN (ayarlardaki)' },
-  { id: 'opus', label: 'OPUS — en güçlü' },
-  { id: 'sonnet', label: 'SONNET — dengeli' },
-  { id: 'haiku', label: 'HAIKU — hızlı' },
+export const models = (): { id: string; label: string }[] => [
+  { id: '', label: L('VARSAYILAN (ayarlardaki)', 'DEFAULT (from settings)') },
+  { id: 'opus', label: L('OPUS — en güçlü', 'OPUS — most capable') },
+  { id: 'sonnet', label: L('SONNET — dengeli', 'SONNET — balanced') },
+  { id: 'haiku', label: L('HAIKU — hızlı', 'HAIKU — fast') },
   { id: 'claude-fable-5-2', label: 'FABLE 5.2' },
   { id: 'claude-opus-5-5', label: 'claude-opus-5-5' },
   { id: 'claude-sonnet-5-5', label: 'claude-sonnet-5-5' },

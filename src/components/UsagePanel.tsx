@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Limit, Session, UsageReport } from '../api'
-import { countdown, fmtTokens, modelColor, relTime, shortModel, totalTokens, workTokens } from '../magi'
+import { ago, countdown, fmtTokens, modelColor, shortModel, totalTokens, workTokens } from '../magi'
+import { L } from '../i18n'
 
 function LimitGauge({ label, jp, limit, now }: { label: string; jp: string; limit: Limit | null; now: number }) {
   const pct = limit?.used_pct ?? null
@@ -20,7 +21,7 @@ function LimitGauge({ label, jp, limit, now }: { label: string; jp: string; limi
         ))}
       </div>
       <div className="gauge-foot">
-        <span>SIFIRLANMA</span>
+        <span>{L('SIFIRLANMA', 'RESETS IN')}</span>
         <b>{limit ? countdown(limit.resets_at, now) : '—'}</b>
       </div>
     </div>
@@ -43,24 +44,32 @@ export function UsagePanel({ usage, session, now }: { usage: UsageReport | null;
       </header>
 
       <div className="usage-body">
-        <LimitGauge label="5 SAATLİK" jp="五時間" limit={usage?.five_hour ?? null} now={now} />
-        <LimitGauge label="7 GÜNLÜK" jp="七日間" limit={usage?.seven_day ?? null} now={now} />
-        {usage?.spend && <LimitGauge label="HARCAMA" jp="予算" limit={usage.spend} now={now} />}
+        <LimitGauge label={L('5 SAATLİK', '5 HOUR')} jp="五時間" limit={usage?.five_hour ?? null} now={now} />
+        <LimitGauge label={L('7 GÜNLÜK', '7 DAY')} jp="七日間" limit={usage?.seven_day ?? null} now={now} />
+        {usage?.spend && <LimitGauge label={L('HARCAMA', 'SPEND')} jp="予算" limit={usage.spend} now={now} />}
         {!usage?.five_hour && (
           <div className="hint">
             {usage?.statusline_hooked
-              ? 'Limit verisi bekleniyor. Herhangi bir Claude oturumunda bir mesaj gönderildiğinde güncellenir.'
-              : 'Limit verisi için statusline kancası kurulu değil (~/.claude/magi/status).'}
+              ? L(
+                  'Limit verisi bekleniyor. Herhangi bir Claude oturumunda bir mesaj gönderildiğinde güncellenir.',
+                  'Waiting for limit data. It updates when a message is sent in any Claude session.',
+                )
+              : L(
+                  'Limit verisi için statusline kancası kurulu değil (~/.claude/magi/status).',
+                  'The statusline hook for limit data is not installed (~/.claude/magi/status).',
+                )}
           </div>
         )}
-        {usage?.limits_updated_ms && <div className="stamp">limit verisi: {relTime(usage.limits_updated_ms, now)} önce</div>}
+        {usage?.limits_updated_ms && <div className="stamp">
+            {L('limit verisi', 'limit data')}: {ago(usage.limits_updated_ms, now)}
+          </div>}
 
         <div className="sub-head">
           <span className="jp">消費</span> TOKEN
           <div className="seg mini">
             {(['5h', 'today', '7d'] as Win[]).map((k) => (
               <button key={k} className={win === k ? 'on' : ''} onClick={() => setWin(k)}>
-                {k === '5h' ? '5S' : k === 'today' ? 'BUGÜN' : '7G'}
+                {k === '5h' ? L('5S', '5H') : k === 'today' ? L('BUGÜN', 'TODAY') : L('7G', '7D')}
               </button>
             ))}
           </div>
@@ -69,29 +78,33 @@ export function UsagePanel({ usage, session, now }: { usage: UsageReport | null;
           <>
             <div className="tok-grid">
               <div>
-                <label>GİRDİ</label>
+                <label>{L('GİRDİ', 'INPUT')}</label>
                 <b>{fmtTokens(w.tokens.input)}</b>
               </div>
               <div>
-                <label>ÇIKTI</label>
+                <label>{L('ÇIKTI', 'OUTPUT')}</label>
                 <b>{fmtTokens(w.tokens.output)}</b>
               </div>
               <div>
-                <label>CACHE YAZ</label>
+                <label>{L('CACHE YAZ', 'CACHE WRITE')}</label>
                 <b>{fmtTokens(w.tokens.cache_write)}</b>
               </div>
               <div>
-                <label>CACHE OKU</label>
+                <label>{L('CACHE OKU', 'CACHE READ')}</label>
                 <b>{fmtTokens(w.tokens.cache_read)}</b>
               </div>
             </div>
             <div className="tok-total">
-              <span>{w.turns} tur</span>
-              <span>TOPLAM {fmtTokens(totalTokens(w.tokens))}</span>
+              <span>
+                {w.turns} {L('tur', 'turns')}
+              </span>
+              <span>
+                {L('TOPLAM', 'TOTAL')} {fmtTokens(totalTokens(w.tokens))}
+              </span>
             </div>
 
             <div className="sub-head">
-              <span className="jp">機種</span> MODEL DAĞILIMI
+              <span className="jp">機種</span> {L('MODEL DAĞILIMI', 'MODEL MIX')}
             </div>
             <div className="model-bar">
               {w.models.map((m) => (
@@ -103,14 +116,16 @@ export function UsagePanel({ usage, session, now }: { usage: UsageReport | null;
               ))}
             </div>
             <div className="model-list">
-              {w.models.length === 0 && <div className="empty">bu aralıkta kullanım yok</div>}
+              {w.models.length === 0 && <div className="empty">{L('bu aralıkta kullanım yok', 'no usage in this window')}</div>}
               {w.models.map((m) => {
                 const share = totalWork ? (workTokens(m.tokens) / totalWork) * 100 : 0
                 return (
                   <div key={m.model} className="model-row">
                     <i style={{ background: modelColor(m.model) }} />
                     <span className="mname">{shortModel(m.model)}</span>
-                    <span className="mturns">{m.turns} tur</span>
+                    <span className="mturns">
+                      {m.turns} {L('tur', 'turns')}
+                    </span>
                     <span className="mtok">{fmtTokens(workTokens(m.tokens))}</span>
                     <span className="mshare">{share.toFixed(0)}%</span>
                   </div>
@@ -121,23 +136,23 @@ export function UsagePanel({ usage, session, now }: { usage: UsageReport | null;
         )}
 
         <div className="sub-head">
-          <span className="jp">推移</span> SON 24 SAAT
+          <span className="jp">推移</span> {L('SON 24 SAAT', 'LAST 24 HOURS')}
         </div>
         <div className="spark">
           {(usage?.hourly ?? []).map((v, i) => (
-            <div key={i} style={{ height: `${(v / maxHour) * 100}%` }} title={`${23 - i} saat önce: ${fmtTokens(v)}`} />
+            <div key={i} style={{ height: `${(v / maxHour) * 100}%` }} title={`${L(`${23 - i} saat önce`, `${23 - i}h ago`)}: ${fmtTokens(v)}`} />
           ))}
         </div>
 
         {session && (
           <>
             <div className="sub-head">
-              <span className="jp">個体情報</span> SEÇİLİ OTURUM
+              <span className="jp">個体情報</span> {L('SEÇİLİ OTURUM', 'SELECTED SESSION')}
             </div>
             <dl className="kv">
               <dt>MODEL</dt>
               <dd>{session.status?.model ?? shortModel(session.model)}</dd>
-              <dt>BAĞLAM</dt>
+              <dt>{L('BAĞLAM', 'CONTEXT')}</dt>
               <dd>
                 {session.status?.context_pct != null
                   ? `${Math.round(session.status.context_pct)}% · ${fmtTokens(session.context)}`
@@ -145,19 +160,19 @@ export function UsagePanel({ usage, session, now }: { usage: UsageReport | null;
               </dd>
               {session.status?.cost_usd != null && (
                 <>
-                  <dt>MALİYET</dt>
+                  <dt>{L('MALİYET', 'COST')}</dt>
                   <dd>${session.status.cost_usd.toFixed(2)}</dd>
                 </>
               )}
-              <dt>TUR / İSTEM</dt>
+              <dt>{L('TUR / İSTEM', 'TURNS / PROMPTS')}</dt>
               <dd>
                 {session.turns} / {session.prompts}
               </dd>
               <dt>TOKEN</dt>
               <dd>{fmtTokens(totalTokens(session.tokens))}</dd>
-              <dt>DAL</dt>
+              <dt>{L('DAL', 'BRANCH')}</dt>
               <dd>{session.git_branch ?? '—'}</dd>
-              <dt>SÜRÜM</dt>
+              <dt>{L('SÜRÜM', 'VERSION')}</dt>
               <dd>{session.live?.version ?? session.version ?? '—'}</dd>
               {session.live && (
                 <>

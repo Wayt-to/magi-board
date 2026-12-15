@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Agent } from '../api'
 import { STATE, hexPoints, magiName, shortModel, fmtTokens, totalTokens } from '../magi'
+import { L } from '../i18n'
 
 export interface NamedAgent extends Agent {
   name: string
@@ -16,16 +17,16 @@ export function nameAgents(agents: Agent[]): NamedAgent[] {
 
 /** What it is doing now, or did last. */
 export function activityOf(a: NamedAgent): { text: string; live: boolean } | null {
-  if (a.state === 'waiting') return { text: '要承認 · onay bekliyor', live: true }
-  if (a.state === 'active' && a.thinking) return { text: '◇ düşünüyor…', live: true }
-  if (!a.last_tool) return a.state === 'active' ? { text: '▸ çalışıyor…', live: true } : null
-  if (a.last_tool === 'SubagentHandback') return { text: '✓ rapor teslim edildi', live: false }
+  if (a.state === 'waiting') return { text: `要承認 · ${L('onay bekliyor', 'awaiting approval')}`, live: true }
+  if (a.state === 'active' && a.thinking) return { text: `◇ ${L('düşünüyor…', 'thinking…')}`, live: true }
+  if (!a.last_tool) return a.state === 'active' ? { text: `▸ ${L('çalışıyor…', 'working…')}`, live: true } : null
+  if (a.last_tool === 'SubagentHandback') return { text: `✓ ${L('rapor teslim edildi', 'report handed back')}`, live: false }
   const what = a.last_detail ? `${a.last_tool} · ${a.last_detail}` : a.last_tool
   if (a.state === 'active') {
-    const quiet = !a.main && a.quiet_ms > 60_000 ? ` · ${Math.round(a.quiet_ms / 60_000)}dk sessiz` : ''
+    const quiet = !a.main && a.quiet_ms > 60_000 ? ` · ${L(`${Math.round(a.quiet_ms / 60_000)}dk sessiz`, `quiet ${Math.round(a.quiet_ms / 60_000)}m`)}` : ''
     return { text: `▸ ${what}${quiet}`, live: true }
   }
-  return { text: `son: ${what}`, live: false }
+  return { text: `${L('son', 'last')}: ${what}`, live: false }
 }
 
 function clipType(t: string, n: number): string {
@@ -321,7 +322,7 @@ export function MagiGraph({ agents, selected, showComplete, onSelect, onOpen }: 
               onDoubleClick={() => onOpen(a)}
             >
               <title>
-                {`${a.name}·${a.index} — ${a.main ? 'ana oturum' : a.agent_type}\n${a.description ?? ''}\n${st.en} · ${shortModel(a.model)} · ${fmtTokens(totalTokens(a.tokens))} token`}
+                {`${a.name}·${a.index} — ${a.main ? L('ana oturum', 'main session') : a.agent_type}\n${a.description ?? ''}\n${st.en} · ${shortModel(a.model)} · ${fmtTokens(totalTokens(a.tokens))} token`}
               </title>
               {selected === a.id && <polygon className="sel-ring" points={hexPoints(p.x, p.y, p.r + 12)} />}
               <polygon className="hex-fill" points={hexPoints(p.x, p.y, p.r)} />
@@ -365,7 +366,7 @@ export function MagiGraph({ agents, selected, showComplete, onSelect, onOpen }: 
             {title && <div className="nb-title">{title}</div>}
             {prompt ? (
               <div className="nb-prompt">
-                {a.main && <span className="nb-tag">SON İSTEK</span>}
+                {a.main && <span className="nb-tag">{L('SON İSTEK', 'LAST PROMPT')}</span>}
                 {prompt}
               </div>
             ) : (
@@ -378,21 +379,21 @@ export function MagiGraph({ agents, selected, showComplete, onSelect, onOpen }: 
       </div>
     </div>
       <div className="zoom-bar" onDoubleClick={(e) => e.stopPropagation()}>
-        <button onClick={() => setZoom((v) => Math.max(0.25, v / 1.2))} title="Uzaklaş (⌘ + tekerlek / sıkıştır)">
+        <button onClick={() => setZoom((v) => Math.max(0.25, v / 1.2))} title={L('Uzaklaş (⌘ + tekerlek / sıkıştır)', 'Zoom out (⌘ + wheel / pinch)')}>
           −
         </button>
         <span>{Math.round(z * 100)}%</span>
-        <button onClick={() => setZoom((v) => Math.min(2, v * 1.2))} title="Yakınlaş">
+        <button onClick={() => setZoom((v) => Math.min(2, v * 1.2))} title={L('Yakınlaş', 'Zoom in')}>
           +
         </button>
-        <button onClick={() => setZoom(fitZoom)} title="Tamamını ekrana sığdır" disabled={fitZoom >= 0.999}>
-          SIĞDIR
+        <button onClick={() => setZoom(fitZoom)} title={L('Tamamını ekrana sığdır', 'Fit everything on screen')} disabled={fitZoom >= 0.999}>
+          {L('SIĞDIR', 'FIT')}
         </button>
-        <button onClick={() => setZoom(1)} title="Okunur boyut">
+        <button onClick={() => setZoom(1)} title={L('Okunur boyut', 'Readable size')}>
           100%
         </button>
       </div>
-      {hiddenCount > 0 && <div className="graph-note">{hiddenCount} tamamlanmış ajan gizli</div>}
+      {hiddenCount > 0 && <div className="graph-note">{L(`${hiddenCount} tamamlanmış ajan gizli`, `${hiddenCount} finished agent${hiddenCount > 1 ? 's' : ''} hidden`)}</div>}
     </div>
   )
 }

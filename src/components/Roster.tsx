@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Session } from '../api'
 import { fmtTokens, relTime, shortModel, shortPath, totalTokens } from '../magi'
+import { L } from '../i18n'
 
 interface Props {
   sessions: Session[]
@@ -45,23 +46,23 @@ export function Roster({ sessions, selected, now, onSelect, onStart, onITerm, on
       <header className="panel-head">
         <span className="jp">搭乗者名簿</span>
         <span className="ph-title">SESSION ROSTER</span>
-        <button className="btn small" onClick={onNew} title="Yeni Claude oturumu başlat">
-          + YENİ
+        <button className="btn small" onClick={onNew} title={L('Yeni Claude oturumu başlat', 'Start a new Claude session')}>
+          + {L('YENİ', 'NEW')}
         </button>
       </header>
       <div className="roster-tools">
         <div className="seg">
           <button className={filter === 'live' ? 'on' : ''} onClick={() => setFilter('live')}>
-            CANLI <b>{live.length}</b>
+            {L('CANLI', 'LIVE')} <b>{live.length}</b>
           </button>
           <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>
-            TÜMÜ <b>{sessions.length}</b>
+            {L('TÜMÜ', 'ALL')} <b>{sessions.length}</b>
           </button>
         </div>
-        <input className="search" placeholder="ara: başlık, klasör…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="search" placeholder={L('ara: başlık, klasör…', 'search: title, folder…')} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="roster-list">
-        {shown.length === 0 && <div className="empty">kayıt yok</div>}
+        {shown.length === 0 && <div className="empty">{L('kayıt yok', 'nothing here')}</div>}
         {shown.map((s) => {
           const st = sessionState(s)
           const isSel = s.id === selected
@@ -72,7 +73,7 @@ export function Roster({ sessions, selected, now, onSelect, onStart, onITerm, on
               className={`sess s-${st.cls} ${isSel ? 'sel' : ''}`}
               onClick={() => onSelect(s)}
               onDoubleClick={() => (s.live ? onFocus(s) : onITerm(s))}
-              title="Çift tıkla: iTerm'de aç"
+              title={L("Çift tıkla: iTerm'de aç", 'Double-click: open in iTerm')}
             >
               <div className="sess-lamp" />
               <div className="sess-main">
@@ -107,24 +108,24 @@ export function Roster({ sessions, selected, now, onSelect, onStart, onITerm, on
                     {s.live ? (
                       <>
                         <button className="btn" onClick={() => onFocus(s)} disabled={!s.live.tty}>
-                          ◎ iTERM'E GİT
+                          ◎ {L("iTERM'E GİT", 'GO TO iTERM')}
                         </button>
                         <button
                           className="btn ghost danger"
                           onClick={() => onClose(s)}
                           disabled={!s.live.tty || closing.has(s.id)}
-                          title="Devir notu yazdır ve oturumu kapat"
+                          title={L('Devir notu yazdır ve oturumu kapat', 'Have Claude write a handoff note, then close the session')}
                         >
-                          {closing.has(s.id) ? 'KAPANIYOR…' : '⏻ KAPAT'}
+                          {closing.has(s.id) ? L('KAPANIYOR…', 'CLOSING…') : `⏻ ${L('KAPAT', 'CLOSE')}`}
                         </button>
                       </>
                     ) : (
                       <>
-                        <button className="btn primary" onClick={() => onITerm(s)} title="claude --resume, iTerm2'de">
-                          ▶ iTERM'DE DEVAM ET
+                        <button className="btn primary" onClick={() => onITerm(s)} title={L("claude --resume, iTerm2'de", 'claude --resume, in iTerm2')}>
+                          ▶ {L("iTERM'DE DEVAM ET", 'RESUME IN iTERM')}
                         </button>
-                        <button className="btn ghost" onClick={() => onStart(s)} title="Model / kopya seçerek başlat">
-                          AYARLI…
+                        <button className="btn ghost" onClick={() => onStart(s)} title={L('Model / kopya seçerek başlat', 'Start with a model / as a copy')}>
+                          {L('AYARLI…', 'OPTIONS…')}
                         </button>
                       </>
                     )}

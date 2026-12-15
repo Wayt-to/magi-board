@@ -15,7 +15,8 @@ Tauri 2 (Rust) + React 19 + TypeScript ile yazıldı. Hiçbir sunucuya bağlanma
 - **Devir notlu kapanış (終了手順):** Canlı bir oturumda **⏻ KAPAT** → Claude'a `[KAPANIŞ]` mesajı gider, devir notunu `<proje>/.ajan-ortami/DEVIR.md` sonuna yazar (Yapılanlar · Değişen dosyalar · Yarım kalanlar · Sıradaki) ve `DEVIR-TAMAM` satırıyla bitirir; uygulama bunu görünce `/exit` gönderir ve sürecin kapandığını doğrular. İlerleme sağ altta görünür, iptal edilebilir. Oturum boştayken **NOTSUZ KAPAT** da var. `.ajan-ortami/` git deposunda `.git/info/exclude`'a eklenir.
 - **Devir notundan devam:** Projede devir notu varsa başlatma penceresinde "Devir notundan yeni oturum" seçeneği çıkar: yeni bir konuşma açılır ve Claude son notu okuyup kaldığı yerden devam eder.
 - **Kullanım paneli (活動限界):** 5 saatlik ve 7 günlük limit yüzdeleri ve sıfırlanma süreleri; 5 saat / bugün / 7 gün token dökümü (girdi, çıktı, cache), model dağılımı, son 24 saat grafiği.
-- **MAGI oylaması:** Üst barda MELCHIOR (5 saatlik limit), BALTHASAR (7 günlük limit) ve CASPER (onay bekleyen oturum yok) oyları ile 可決 / 否決 kararı.
+- **Türkçe / İngilizce:** Üst bardaki **TR | EN** düğmesiyle arayüz dili değişir; hata mesajları, menüler ve Claude'a gönderilen kapanış/devam istemleri de seçilen dile uyar. İlk açılışta sistem dili Türkçe değilse İngilizce gelir.
+- **MAGI oylaması:** Üst barda MELCHIOR (5 saatlik limit), BALTHASAR (7 günlük limit) ve CASPER (onay bekleyen oturum yok) oyları: limitler %85 altında 承認, %85–95 arasında sarı 警告 WARNING, %95 ve üstünde 否定; genel karar 可決 / 警告 / 否決.
 
 ## Gereksinimler
 
@@ -116,11 +117,13 @@ src/                      React arayüzü
     CloseDialog.tsx       kapanış onayı
     ClosingTray.tsx       kapanış ilerlemesi ve yazılan devir notu
   screen.ts               iTerm ekranından soru ve seçenekleri ayrıştırma
+  i18n.ts                 Türkçe / İngilizce metinler
   magi.ts                 isimlendirme, durumlar, biçimlendirme
 src-tauri/src/
   claude.rs               ~/.claude verilerini okuyan katman
   term.rs                 iTerm2 / Terminal.app AppleScript köprüsü
   handoff.rs              devir notu yazdırıp oturumu kapatma
+  i18n.rs                 backend mesajlarının dili
   lib.rs                  Tauri komutları
 ```
 
